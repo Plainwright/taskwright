@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TaskWright glyph from the Plainwright icon set, centred in the 108dp adaptive-icon canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="6" android:translateY="6">
+        <path
+            android:pathData="M36 26 L60 26 C61.326 26 62.602 26.254 63.827 26.761 C65.052 27.269 66.133 27.991 67.071 28.929 C68.009 29.867 68.731 30.948 69.239 32.173 C69.746 33.398 70 34.674 70 36 L70 60 C70 61.326 69.746 62.602 69.239 63.827 C68.731 65.052 68.009 66.133 67.071 67.071 C66.133 68.009 65.052 68.731 63.827 69.239 C62.602 69.746 61.326 70 60 70 L36 70 C34.674 70 33.398 69.746 32.173 69.239 C30.948 68.731 29.867 68.009 28.929 67.071 C27.991 66.133 27.269 65.052 26.761 63.827 C26.254 62.602 26 61.326 26 60 L26 36 C26 34.674 26.254 33.398 26.761 32.173 C27.269 30.948 27.991 29.867 28.929 28.929 C29.867 27.991 30.948 27.269 32.173 26.761 C33.398 26.254 34.674 26 36 26 Z M37 48 L45 56 L60 40"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

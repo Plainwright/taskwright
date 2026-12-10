@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TaskWright</string>
+    <string name="about">About</string>
+    <string name="empty_title">No tasks yet</string>
+    <string name="empty_body">Lists, due dates and reminders arrive in the next versions. This is TaskWright 0.0.1, the first build.</string>
+</resources>
