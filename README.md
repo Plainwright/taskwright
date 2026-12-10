@@ -1,3 +1,5 @@
+![TaskWright: a free, open-source Android app with no ads, no paywalls and no account. In development.](assets/banner.png)
+
 # TaskWright
 
 A free, open-source to-do list and planner for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
