@@ -3,7 +3,7 @@
     <string name="app_name">TaskWright</string>
 
     <!-- Side menu and views -->
-    <string name="open_menu">Open menu</string>
+    <string name="browse">Browse</string>
     <string name="today">Today</string>
     <string name="tomorrow">Tomorrow</string>
     <string name="yesterday">Yesterday</string>
@@ -16,14 +16,23 @@
     <string name="about_app">About TaskWright</string>
     <string name="overdue">Overdue</string>
     <string name="completed_count">Completed (%1$d)</string>
-    <string name="show_completed">Show completed</string>
-    <string name="hide_completed">Hide completed</string>
+    <plurals name="tasks_count">
+        <item quantity="one">%d task</item>
+        <item quantity="other">%d tasks</item>
+    </plurals>
+    <string name="reschedule">Reschedule</string>
+    <plurals name="rescheduled">
+        <item quantity="one">Task moved</item>
+        <item quantity="other">%d tasks moved</item>
+    </plurals>
+    <string name="previous_week">Previous week</string>
+    <string name="next_week_strip">Following week</string>
 
     <!-- Empty states -->
     <string name="today_empty_title">Nothing due today</string>
     <string name="today_empty_body">Tap + to add a task. Everything stays on this phone.</string>
-    <string name="upcoming_empty_title">Nothing coming up</string>
-    <string name="upcoming_empty_body">Tasks with a date show here, one day at a time.</string>
+    <string name="inbox_empty_title">Your Inbox is clear</string>
+    <string name="inbox_empty_body">Anything you add without picking a list lands here. Write it down now and sort it out later.</string>
     <string name="list_empty_title">No tasks here yet</string>
     <string name="list_done_title">All done</string>
     <string name="list_empty_body">Tap + to add a task to this list.</string>
@@ -32,13 +41,18 @@
 
     <!-- Top bar -->
     <string name="search">Search</string>
-    <string name="search_hint">Search tasks</string>
+    <string name="search_hint">Tasks and lists</string>
+    <string name="go_to">Go to</string>
+    <string name="lists">Lists</string>
+    <string name="tasks">Tasks</string>
+    <string name="no_lists">No lists yet. Tap + to make one.</string>
     <string name="clear_search">Clear search</string>
-    <string name="close_search">Close search</string>
     <string name="no_results">Nothing matches “%1$s”</string>
     <string name="more_options">More options</string>
-    <string name="sort">Sort</string>
-    <string name="sort_by">Sort by</string>
+    <string name="display">Display</string>
+    <string name="completed_tasks">Completed tasks</string>
+    <string name="done">Done</string>
+    <string name="sort">Sorting</string>
     <string name="sort_due">Due date</string>
     <string name="sort_priority">Priority</string>
     <string name="sort_created">Date added</string>
@@ -46,18 +60,15 @@
 
     <!-- Quick add -->
     <string name="add_task">Add task</string>
-    <string name="quick_add_hint">What needs doing?</string>
+    <string name="quick_add_hint">e.g. Water the plants on Sunday</string>
     <string name="date">Date</string>
     <string name="priority">Priority</string>
+    <string name="this_weekend">This weekend</string>
     <string name="next_week">Next week</string>
     <string name="no_date">No date</string>
-    <string name="pick_date">Pick a date…</string>
     <string name="set_date">Set a date</string>
-    <string name="due_on">Due %1$s</string>
-    <string name="priority_high">High priority</string>
-    <string name="priority_medium">Medium priority</string>
-    <string name="priority_low">Low priority</string>
-    <string name="priority_none">No priority</string>
+    <string name="priority_n">Priority %1$d</string>
+    <string name="priority_short">P%1$d</string>
 
     <!-- Task rows and actions -->
     <string name="untitled_task">Untitled task</string>
@@ -69,13 +80,13 @@
     <string name="undo">Undo</string>
     <string name="move_to_list">Move to list</string>
     <string name="delete">Delete</string>
+    <string name="delete_task">Delete task</string>
     <string name="has_notes">Has a description</string>
 
     <!-- Task screen -->
     <string name="back">Back</string>
     <string name="task_title_hint">Task name</string>
     <string name="notes_hint">Description</string>
-    <string name="subtasks">Sub-tasks</string>
     <string name="subtask_hint">Sub-task</string>
     <string name="add_subtask">Add sub-task</string>
     <string name="remove_subtask">Remove sub-task</string>

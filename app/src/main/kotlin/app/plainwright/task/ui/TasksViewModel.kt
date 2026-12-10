@@ -61,13 +61,14 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
         _query.value = value
     }
 
-    fun addTask(title: String, due: Long?, priority: Int, listId: String) = launch {
+    fun addTask(title: String, notes: String, due: Long?, priority: Int, listId: String) = launch {
         val now = System.currentTimeMillis()
         dao.upsert(
             Task(
                 id = UUID.randomUUID().toString(),
                 listId = listId,
                 title = title.trim(),
+                notes = notes.trim(),
                 due = due,
                 priority = priority,
                 createdAt = now,

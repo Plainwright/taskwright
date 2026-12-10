@@ -46,6 +46,37 @@ class DatesTest {
     }
 
     @Test
+    fun thisWeekendIsTheComingSaturday() {
+        assertEquals(LocalDate.parse("2026-12-12"), QuickDates.thisWeekend(today)) // Thursday
+        assertEquals(LocalDate.parse("2026-12-12"), QuickDates.thisWeekend(LocalDate.parse("2026-12-11"))) // Friday
+        // On the weekend itself, it's the next one.
+        assertEquals(LocalDate.parse("2026-12-19"), QuickDates.thisWeekend(LocalDate.parse("2026-12-12")))
+        assertEquals(LocalDate.parse("2026-12-19"), QuickDates.thisWeekend(LocalDate.parse("2026-12-13")))
+    }
+
+    @Test
+    fun dueColoursFollowHowSoon() {
+        assertEquals(DueTone.OVERDUE, dueTone(day("2026-12-09"), today))
+        assertEquals(DueTone.TODAY, dueTone(day("2026-12-10"), today))
+        assertEquals(DueTone.TOMORROW, dueTone(day("2026-12-11"), today))
+        assertEquals(DueTone.THIS_WEEK, dueTone(day("2026-12-12"), today))
+        assertEquals(DueTone.THIS_WEEK, dueTone(day("2026-12-16"), today))
+        assertEquals(DueTone.LATER, dueTone(day("2026-12-17"), today))
+    }
+
+    @Test
+    fun weekStripStartsOnThePhonesFirstDay() {
+        val sundayStart = weekOf(today, java.time.DayOfWeek.SUNDAY)
+        assertEquals(LocalDate.parse("2026-12-06"), sundayStart.first())
+        assertEquals(LocalDate.parse("2026-12-12"), sundayStart.last())
+        assertEquals(7, sundayStart.size)
+        val mondayStart = weekOf(today, java.time.DayOfWeek.MONDAY)
+        assertEquals(LocalDate.parse("2026-12-07"), mondayStart.first())
+        // A Sunday belongs to the week that started the Monday before.
+        assertEquals(LocalDate.parse("2026-12-07"), weekOf(LocalDate.parse("2026-12-13"), java.time.DayOfWeek.MONDAY).first())
+    }
+
+    @Test
     fun todayFollowsTheTimeZone() {
         val lateEvening = LocalDate.parse("2026-12-10").atTime(23, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
         assertEquals(LocalDate.parse("2026-12-10"), today(lateEvening, ZoneOffset.UTC))

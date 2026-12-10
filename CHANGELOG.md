@@ -3,6 +3,40 @@
 Everything added, changed or removed in TaskWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.3] - 2026-12-10
+
+A "feels like home" pass: TaskWright was checked against real screenshots of Todoist and changed to match where
+buttons sit and how things work. docs/FEEL.md was rewritten from what the screenshots show.
+
+### Changed
+- Moving around: a bottom bar with Inbox, Today, Upcoming and Browse replaces the side menu.
+  Browse holds Search, your lists (with + to add one), Completed, Trash and About.
+- Top bar: the page title with the number of tasks left under it, a Display button and, on your own lists, a ⋮ menu.
+- Display sheet: show completed tasks on or off (off by default), and on lists, how to sort. It replaces the sort
+  menu and the folded Completed section.
+- Upcoming: the month and a strip of this week's days at the top, today circled and a dot under busy days.
+  Tap a day to jump to it, swipe the strip or use the arrows for other weeks, tap the month for a calendar.
+  Every day is listed in order, empty days shown faintly.
+- Day headings read "Thursday, Dec 10 · Today"; Today shows the full date over today's tasks.
+- Tapping a task opens it in a sheet over the list instead of a new screen: the list at the top (tap to move it),
+  the title, description, date, priority and sub-tasks.
+- Priorities are called Priority 1 (red) to Priority 4 (no colour), with P1 to P3 on chips.
+- Quick add: a title with an example hint and a description line, then Date and Priority, and below them the list
+  on the left and send on the right.
+- Picking a date is one sheet everywhere: Today, Tomorrow, This weekend, Next week and No date, each with its day,
+  then a calendar.
+- Task cards: dates are green for today, orange for tomorrow, purple later this week and red when late; the list
+  a task belongs to sits on the right, with a # in its colour.
+- The + button has rounded corners instead of being round, and sits above the bottom bar on every page.
+- Search is its own page from Browse, finds lists as well as tasks, and offers Inbox, Today and Upcoming before you type.
+
+### Added
+- Reschedule next to Overdue in Today moves every late task to a new day at once, with Undo.
+- An Inbox empty state that says what the Inbox is for.
+
+### Permissions
+- None.
+
 ## [0.0.2] - 2026-12-10
 
 ### Added

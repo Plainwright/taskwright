@@ -26,6 +26,20 @@ fun dueState(due: Long?, today: LocalDate): DueState {
     }
 }
 
+/** Which colour a due date is shown in: late, today, tomorrow, later this week, or further away. */
+enum class DueTone { OVERDUE, TODAY, TOMORROW, THIS_WEEK, LATER }
+
+fun dueTone(due: Long, today: LocalDate): DueTone {
+    val t = today.toEpochDay()
+    return when {
+        due < t -> DueTone.OVERDUE
+        due == t -> DueTone.TODAY
+        due == t + 1 -> DueTone.TOMORROW
+        due < t + 7 -> DueTone.THIS_WEEK
+        else -> DueTone.LATER
+    }
+}
+
 /** How a task row or a day heading names a date, the way people say it. */
 sealed interface DueLabel {
     data object Today : DueLabel
@@ -52,8 +66,16 @@ fun dueLabel(date: LocalDate, today: LocalDate): DueLabel = when {
 object QuickDates {
     fun today(today: LocalDate): LocalDate = today
     fun tomorrow(today: LocalDate): LocalDate = today.plusDays(1)
+    /** The coming Saturday; on a weekend, the Saturday after. */
+    fun thisWeekend(today: LocalDate): LocalDate = today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY))
     /** The Monday after [today]: the start of next week. */
     fun nextWeek(today: LocalDate): LocalDate = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
+}
+
+/** The seven days of the week that holds [date], starting on [firstDay] (Sunday or Monday, as the phone prefers). */
+fun weekOf(date: LocalDate, firstDay: DayOfWeek): List<LocalDate> {
+    val start = date.with(TemporalAdjusters.previousOrSame(firstDay))
+    return (0L until 7L).map { start.plusDays(it) }
 }
 
 /** Tasks stay in the Trash for [KEEP_DAYS] days, then they are deleted for good. */

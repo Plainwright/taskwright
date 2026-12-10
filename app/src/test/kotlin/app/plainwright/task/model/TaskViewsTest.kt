@@ -52,7 +52,7 @@ class TaskViewsTest {
     }
 
     @Test
-    fun upcomingGroupsByDayWithLateTasksFirst() {
+    fun upcomingShowsEveryDayInOrderWithLateTasksFirst() {
         val tasks = listOf(
             task("next-month", due = "2027-01-05"),
             task("tomorrow-b", due = "2026-12-11", created = 2),
@@ -63,20 +63,73 @@ class TaskViewsTest {
             task("done", due = "2026-12-11", completedAt = 1),
         )
         val groups = upcomingView(tasks, today)
-        assertEquals(
-            listOf(null, today, LocalDate.parse("2026-12-11"), LocalDate.parse("2027-01-05")),
-            groups.map { it.date },
-        )
         assertTrue(groups[0].overdue)
         assertEquals(listOf("late"), groups[0].tasks.ids())
+        // Every day from today to the last task, empty days included.
+        val days = groups.drop(1).map { it.date }
+        assertEquals(today, days.first())
+        assertEquals(LocalDate.parse("2027-01-05"), days.last())
+        assertEquals(27, days.size)
         assertEquals(listOf("tomorrow-a", "tomorrow-b"), groups[2].tasks.ids())
+        assertTrue(groups[3].tasks.isEmpty())
+    }
+
+    @Test
+    fun upcomingShowsTwoWeeksEvenWhenEmpty() {
+        val groups = upcomingView(emptyList(), today)
+        assertEquals(14, groups.size)
+        assertEquals(today.plusDays(13), groups.last().date)
     }
 
     @Test
     fun upcomingHasNoLateGroupWhenNothingIsLate() {
-        val groups = upcomingView(listOf(task("a", due = "2026-12-12")), today)
-        assertEquals(1, groups.size)
-        assertEquals(LocalDate.parse("2026-12-12"), groups[0].date)
+        val groups = upcomingView(listOf(task("a", due = "2026-12-12")), today, minDays = 1)
+        assertEquals(listOf(today, today.plusDays(1), today.plusDays(2)), groups.map { it.date })
+    }
+
+    @Test
+    fun upcomingAddsDoneTasksAfterOpenOnesWhenAsked() {
+        val tasks = listOf(
+            task("done", due = "2026-12-11", completedAt = 5),
+            task("open", due = "2026-12-11"),
+            task("late-done", due = "2026-12-01", completedAt = 6),
+        )
+        assertEquals(listOf("open"), upcomingView(tasks, today)[1].tasks.ids())
+        val withDone = upcomingView(tasks, today, includeCompleted = true)
+        assertEquals(today, withDone[0].date) // done late tasks don't make an Overdue group
+        assertEquals(listOf("open", "done"), withDone[1].tasks.ids())
+    }
+
+    @Test
+    fun todayAddsTodaysDoneTasksWhenAsked() {
+        val tasks = listOf(
+            task("open", due = "2026-12-10"),
+            task("done-early", due = "2026-12-10", completedAt = 1),
+            task("done-late", due = "2026-12-10", completedAt = 2),
+            task("done-yesterday", due = "2026-12-09", completedAt = 3),
+        )
+        assertTrue(todayView(tasks, today).completed.isEmpty())
+        val view = todayView(tasks, today, includeCompleted = true)
+        assertEquals(listOf("done-late", "done-early"), view.completed.ids())
+        assertEquals(1, view.openCount)
+    }
+
+    @Test
+    fun busyDaysAreDaysWithOpenTasks() {
+        val tasks = listOf(task("a", due = "2026-12-11"), task("b", due = "2026-12-12", completedAt = 1), task("c"))
+        assertEquals(setOf(LocalDate.parse("2026-12-11")), busyDays(tasks))
+    }
+
+    @Test
+    fun searchFindsListsByNameInboxFirst() {
+        val lists = listOf(
+            TaskList("w", "Work", createdAt = 2, updatedAt = 2),
+            TaskList("h", "Homework", createdAt = 1, updatedAt = 1),
+            TaskList(TaskList.INBOX_ID, "Inbox", createdAt = 0, updatedAt = 0),
+        )
+        assertEquals(listOf("h", "w"), searchLists(lists, "work", "Inbox").map { it.id })
+        assertEquals(listOf(TaskList.INBOX_ID), searchLists(lists, "box", "Inbox").map { it.id })
+        assertTrue(searchLists(lists, " ", "Inbox").isEmpty())
     }
 
     private val mixed = listOf(
@@ -165,5 +218,10 @@ class TaskViewsTest {
         assertEquals(Priority.HIGH, Priority.of(3))
         assertEquals(Priority.NONE, Priority.of(0))
         assertEquals(Priority.NONE, Priority.of(42))
+    }
+
+    @Test
+    fun prioritiesAreNumberedOneToFourWithOneMostImportant() {
+        assertEquals(listOf(1, 2, 3, 4), listOf(Priority.HIGH, Priority.MEDIUM, Priority.LOW, Priority.NONE).map { it.level })
     }
 }

@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.DueLabel
+import app.plainwright.task.model.DueTone
+import app.plainwright.task.model.dueTone
 import app.plainwright.task.model.Priority
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -63,12 +65,22 @@ fun priorityColor(priority: Int): Color = when (Priority.of(priority)) {
     Priority.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-@StringRes
-fun priorityName(priority: Int): Int = when (Priority.of(priority)) {
-    Priority.HIGH -> R.string.priority_high
-    Priority.MEDIUM -> R.string.priority_medium
-    Priority.LOW -> R.string.priority_low
-    Priority.NONE -> R.string.priority_none
+/** "Priority 1" to "Priority 4", the names people know; Priority 1 is the most important. */
+@Composable
+fun priorityName(priority: Int): String = stringResource(R.string.priority_n, Priority.of(priority).level)
+
+/** The short form on chips: P1, P2, P3; P4 is the normal one. */
+@Composable
+fun priorityShort(priority: Int): String = stringResource(R.string.priority_short, Priority.of(priority).level)
+
+/** The colour a due date is shown in: red when late, green today, orange tomorrow, purple later this week. */
+@Composable
+fun dueColor(due: Long, today: LocalDate): Color = when (dueTone(due, today)) {
+    DueTone.OVERDUE -> OverdueRed
+    DueTone.TODAY -> Color(0xFF16A34A)
+    DueTone.TOMORROW -> Color(0xFFEA580C)
+    DueTone.THIS_WEEK -> Color(0xFF8B5CF6)
+    DueTone.LATER -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 /** Late dates are shown in red, like the apps people know. */
@@ -82,8 +94,8 @@ fun listName(list: TaskList?): String = when {
 }
 
 private val weekday = DateTimeFormatter.ofPattern("EEEE")
-private val shortDate = DateTimeFormatter.ofPattern("EEE d MMM")
-private val longDate = DateTimeFormatter.ofPattern("d MMM yyyy")
+private val shortDate = DateTimeFormatter.ofPattern("MMM d")
+private val longDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
 @Composable
 fun dueText(label: DueLabel): String = when (label) {
@@ -95,8 +107,12 @@ fun dueText(label: DueLabel): String = when (label) {
     is DueLabel.OtherYear -> label.date.format(longDate)
 }
 
-/** A full date for headings that also show the day's name, such as "Thursday · 10 Dec". */
-fun headingDate(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("EEE d MMM"))
+/** A short date with the day's name, such as "Thu Dec 10", for the quick date choices. */
+fun headingDate(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("EEE MMM d"))
+
+/** A full date for day headings, such as "Thursday, Dec 10", or with the year when it isn't this year. */
+fun fullDate(date: LocalDate, today: LocalDate): String =
+    date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "EEEE, MMM d" else "EEEE, MMM d, yyyy"))
 
 /** The round tick: an empty ring in the priority colour, or filled with a tick when done. */
 @Composable
