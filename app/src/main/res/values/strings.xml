@@ -1,7 +1,137 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TaskWright</string>
-    <string name="about">About</string>
-    <string name="empty_title">No tasks yet</string>
-    <string name="empty_body">Lists, due dates and reminders arrive in the next versions. This is TaskWright 0.0.1, the first build.</string>
+
+    <!-- Side menu and views -->
+    <string name="browse">Browse</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="upcoming">Upcoming</string>
+    <string name="inbox">Inbox</string>
+    <string name="my_lists">My lists</string>
+    <string name="new_list">New list</string>
+    <string name="completed">Completed</string>
+    <string name="trash">Trash</string>
+    <string name="about_app">About TaskWright</string>
+    <string name="overdue">Overdue</string>
+    <string name="completed_count">Completed (%1$d)</string>
+    <plurals name="tasks_count">
+        <item quantity="one">%d task</item>
+        <item quantity="other">%d tasks</item>
+    </plurals>
+    <string name="reschedule">Reschedule</string>
+    <plurals name="rescheduled">
+        <item quantity="one">Task moved</item>
+        <item quantity="other">%d tasks moved</item>
+    </plurals>
+    <string name="previous_week">Previous week</string>
+    <string name="next_week_strip">Following week</string>
+
+    <!-- Empty states -->
+    <string name="today_empty_title">Nothing due today</string>
+    <string name="today_empty_body">Tap + to add a task. Everything stays on this phone.</string>
+    <string name="inbox_empty_title">Your Inbox is clear</string>
+    <string name="inbox_empty_body">Anything you add without picking a list lands here. Write it down now and sort it out later.</string>
+    <string name="list_empty_title">No tasks here yet</string>
+    <string name="list_done_title">All done</string>
+    <string name="list_empty_body">Tap + to add a task to this list.</string>
+    <string name="completed_empty_title">Nothing completed yet</string>
+    <string name="completed_empty_body">Tick a task off and it moves here.</string>
+
+    <!-- Top bar -->
+    <string name="search">Search</string>
+    <string name="search_hint">Tasks and lists</string>
+    <string name="go_to">Go to</string>
+    <string name="lists">Lists</string>
+    <string name="tasks">Tasks</string>
+    <string name="no_lists">No lists yet. Tap + to make one.</string>
+    <string name="clear_search">Clear search</string>
+    <string name="no_results">Nothing matches “%1$s”</string>
+    <string name="more_options">More options</string>
+    <string name="display">Display</string>
+    <string name="completed_tasks">Completed tasks</string>
+    <string name="done">Done</string>
+    <string name="sort">Sorting</string>
+    <string name="sort_due">Due date</string>
+    <string name="sort_priority">Priority</string>
+    <string name="sort_created">Date added</string>
+    <string name="sort_title">Name, A to Z</string>
+
+    <!-- Quick add -->
+    <string name="add_task">Add task</string>
+    <string name="quick_add_hint">e.g. Water the plants on Sunday</string>
+    <string name="date">Date</string>
+    <string name="priority">Priority</string>
+    <string name="this_weekend">This weekend</string>
+    <string name="next_week">Next week</string>
+    <string name="no_date">No date</string>
+    <string name="set_date">Set a date</string>
+    <string name="priority_n">Priority %1$d</string>
+    <string name="priority_short">P%1$d</string>
+
+    <!-- Task rows and actions -->
+    <string name="untitled_task">Untitled task</string>
+    <string name="mark_done">Mark as done</string>
+    <string name="mark_not_done">Mark as not done</string>
+    <string name="task_actions">Task actions</string>
+    <string name="task_completed">Task completed</string>
+    <string name="moved_to_trash">Moved to Trash</string>
+    <string name="undo">Undo</string>
+    <string name="move_to_list">Move to list</string>
+    <string name="delete">Delete</string>
+    <string name="delete_task">Delete task</string>
+    <string name="has_notes">Has a description</string>
+
+    <!-- Task screen -->
+    <string name="back">Back</string>
+    <string name="task_title_hint">Task name</string>
+    <string name="notes_hint">Description</string>
+    <string name="subtask_hint">Sub-task</string>
+    <string name="add_subtask">Add sub-task</string>
+    <string name="remove_subtask">Remove sub-task</string>
+    <string name="task_gone">This task is no longer here</string>
+
+    <!-- Lists -->
+    <string name="list_name">Name</string>
+    <string name="untitled_list">Untitled list</string>
+    <string name="edit_list">Edit list</string>
+    <string name="delete_list">Delete list</string>
+    <string name="delete_list_title">Delete “%1$s”?</string>
+    <string name="delete_list_body_empty">The list has no tasks.</string>
+    <plurals name="delete_list_body">
+        <item quantity="one">Its task moves to the Trash, where you can restore it to the Inbox for 30 days.</item>
+        <item quantity="other">Its %d tasks move to the Trash, where you can restore them to the Inbox for 30 days.</item>
+    </plurals>
+    <string name="create">Create</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="color_none">Grey</string>
+    <string name="color_red">Red</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_green">Green</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_pink">Pink</string>
+
+    <!-- Trash -->
+    <string name="trash_info">Deleted tasks stay here for 30 days, then they are deleted for good.</string>
+    <string name="trash_is_empty">The Trash is empty</string>
+    <string name="empty_trash">Empty</string>
+    <string name="empty_trash_title">Empty the Trash?</string>
+    <plurals name="empty_trash_body">
+        <item quantity="one">The task in the Trash will be deleted for good. This can\'t be undone.</item>
+        <item quantity="other">All %d tasks in the Trash will be deleted for good. This can\'t be undone.</item>
+    </plurals>
+    <string name="empty_trash_confirm">Delete for good</string>
+    <string name="trashed_task_body">Restore this task, or delete it for good now.</string>
+    <string name="restore">Restore</string>
+    <string name="delete_forever">Delete for good</string>
+    <plurals name="days_left">
+        <item quantity="one">Deleted for good in %d day</item>
+        <item quantity="other">Deleted for good in %d days</item>
+    </plurals>
 </resources>

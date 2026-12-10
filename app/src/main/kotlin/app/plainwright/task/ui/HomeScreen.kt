@@ -1,0 +1,847 @@
+package app.plainwright.task.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.plainwright.task.R
+import app.plainwright.task.data.Task
+import app.plainwright.task.data.TaskList
+import app.plainwright.task.model.DayGroup
+import app.plainwright.task.model.Priority
+import app.plainwright.task.model.busyDays
+import app.plainwright.task.model.completedView
+import app.plainwright.task.model.isCompleted
+import app.plainwright.task.model.listView
+import app.plainwright.task.model.today
+import app.plainwright.task.model.todayView
+import app.plainwright.task.model.upcomingView
+import app.plainwright.task.model.weekOf
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
+
+/** Which page the home screen shows: "today", "upcoming", "browse", "completed" or "list:<id>" (Inbox is a list). */
+object Views {
+    const val TODAY = "today"
+    const val UPCOMING = "upcoming"
+    const val BROWSE = "browse"
+    const val COMPLETED = "completed"
+    val INBOX = list(TaskList.INBOX_ID)
+    fun list(id: String) = "list:$id"
+    fun listId(view: String): String? = if (view.startsWith("list:")) view.removePrefix("list:") else null
+
+    /** Pages opened from Browse: they show a back arrow and keep Browse lit in the bottom bar. */
+    fun isUnderBrowse(view: String): Boolean = view == COMPLETED || (listId(view) != null && view != INBOX)
+}
+
+/** Something the home screen announces once, with a way to take it back. */
+data class HomeMessage(val trashedIds: Set<String>)
+
+/** The four places in the bottom bar, in the order people know. */
+private data class Tab(val view: String, val label: Int, val icon: ImageVector, val selectedIcon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Views.INBOX, R.string.inbox, Icons.Outlined.Inbox, Icons.Filled.Inbox),
+    Tab(Views.TODAY, R.string.today, Icons.Outlined.Today, Icons.Filled.Today),
+    Tab(Views.UPCOMING, R.string.upcoming, Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
+    Tab(Views.BROWSE, R.string.browse, Icons.Filled.Menu, Icons.Filled.Menu),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    vm: TasksViewModel,
+    view: String,
+    onView: (String) -> Unit,
+    onOpenTask: (String) -> Unit,
+    onSearch: () -> Unit,
+    onTrash: () -> Unit,
+    onAbout: () -> Unit,
+    message: HomeMessage?,
+    onMessageShown: () -> Unit,
+) {
+    val tasks by vm.tasks.collectAsStateWithLifecycle()
+    val lists by vm.lists.collectAsStateWithLifecycle()
+    val sort by vm.sort.collectAsStateWithLifecycle()
+    val showCompleted by vm.showCompleted.collectAsStateWithLifecycle()
+
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var display by rememberSaveable { mutableStateOf(false) }
+    var actionsFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var scheduleFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var rescheduleOverdue by rememberSaveable { mutableStateOf(false) }
+    var newList by rememberSaveable { mutableStateOf(false) }
+    var editList by rememberSaveable { mutableStateOf(false) }
+    var askDeleteList by rememberSaveable { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val res = LocalContext.current.resources
+    val today = today(System.currentTimeMillis())
+    val listsById = lists.associateBy { it.id }
+    val currentListId = Views.listId(view)
+    val currentList = currentListId?.let { listsById[it] }
+    val underBrowse = Views.isUnderBrowse(view)
+
+    fun announce(text: String, undo: () -> Unit) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(text, res.getString(R.string.undo), duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) undo()
+        }
+    }
+
+    fun toggle(task: Task) {
+        if (task.isCompleted) {
+            vm.setCompleted(setOf(task.id), false)
+        } else {
+            vm.setCompleted(setOf(task.id), true)
+            announce(res.getString(R.string.task_completed)) { vm.setCompleted(setOf(task.id), false) }
+        }
+    }
+
+    fun trash(ids: Set<String>) {
+        vm.moveToTrash(ids)
+        announce(res.getString(R.string.moved_to_trash)) { vm.restore(ids) }
+    }
+
+    LaunchedEffect(message) {
+        if (message != null) {
+            announce(res.getString(R.string.moved_to_trash)) { vm.restore(message.trashedIds) }
+            onMessageShown()
+        }
+    }
+
+    BackHandler(enabled = underBrowse) { onView(Views.BROWSE) }
+
+    val all = tasks
+    val tv = all?.let { todayView(it, today, includeCompleted = showCompleted) }
+    val title = when {
+        view == Views.TODAY -> stringResource(R.string.today)
+        view == Views.UPCOMING -> stringResource(R.string.upcoming)
+        view == Views.BROWSE -> stringResource(R.string.browse)
+        view == Views.COMPLETED -> stringResource(R.string.completed)
+        else -> listName(currentList)
+    }
+    val openCount: Int? = when {
+        all == null -> null
+        view == Views.TODAY -> tv?.openCount
+        currentListId != null -> all.count { it.listId == currentListId && !it.isCompleted }
+        else -> null
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    if (underBrowse) {
+                        IconButton(onClick = { onView(Views.BROWSE) }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        }
+                    }
+                },
+                title = {
+                    Column {
+                        Text(title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (openCount != null) {
+                            Text(
+                                pluralStringResource(R.plurals.tasks_count, openCount, openCount),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (view != Views.BROWSE && view != Views.COMPLETED) {
+                        IconButton(onClick = { display = true }) {
+                            Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.display))
+                        }
+                    }
+                    if (currentList != null && !currentList.isInbox) {
+                        Box {
+                            IconButton(onClick = { moreMenu = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
+                            }
+                            DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.edit_list)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                                    onClick = { editList = true; moreMenu = false },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.delete_list), color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                    onClick = { askDeleteList = true; moreMenu = false },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                tabs.forEach { tab ->
+                    val selected = view == tab.view || (tab.view == Views.BROWSE && underBrowse)
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { onView(tab.view) },
+                        icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
+                        label = { Text(stringResource(tab.label)) },
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (view != Views.COMPLETED) {
+                FloatingActionButton(
+                    onClick = { adding = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.add_task))
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        if (all == null) {
+            Box(Modifier.fillMaxSize().padding(padding))
+            return@Scaffold
+        }
+
+        @Composable
+        fun row(task: Task, showList: Boolean, showDue: Boolean, modifier: Modifier) = TaskRow(
+            task = task,
+            today = today,
+            list = listsById[task.listId],
+            showList = showList,
+            showDue = showDue,
+            onToggle = { toggle(task) },
+            onOpen = { onOpenTask(task.id) },
+            onLongPress = { actionsFor = task.id },
+            onSchedule = { scheduleFor = task.id },
+            modifier = modifier,
+        )
+
+        if (view == Views.UPCOMING) {
+            UpcomingPage(
+                groups = upcomingView(all, today, includeCompleted = showCompleted),
+                busy = busyDays(all),
+                today = today,
+                padding = padding,
+                row = { task, overdue -> row(task, showList = true, showDue = overdue, Modifier.animateItem()) },
+            )
+            return@Scaffold
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            when {
+                view == Views.BROWSE -> browse(
+                    lists = lists,
+                    openCounts = all.filter { !it.isCompleted }.groupingBy { it.listId }.eachCount(),
+                    onSearch = onSearch,
+                    onNewList = { newList = true },
+                    onList = { onView(Views.list(it)) },
+                    onCompleted = { onView(Views.COMPLETED) },
+                    onTrash = onTrash,
+                    onAbout = onAbout,
+                )
+                view == Views.TODAY -> {
+                    val t = tv ?: return@LazyColumn
+                    if (t.isEmpty && t.completed.isEmpty()) {
+                        item(key = "empty") { EmptyState(stringResource(R.string.today_empty_title), stringResource(R.string.today_empty_body)) }
+                    }
+                    if (t.overdue.isNotEmpty()) {
+                        item(key = "h-overdue") {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                SectionLabel(stringResource(R.string.overdue), modifier = Modifier.weight(1f))
+                                TextButton(onClick = { rescheduleOverdue = true }, modifier = Modifier.padding(top = 8.dp)) {
+                                    Text(stringResource(R.string.reschedule))
+                                }
+                            }
+                        }
+                        items(t.overdue, key = { it.id }) { row(it, showList = true, showDue = true, Modifier.animateItem()) }
+                    }
+                    if (t.today.isNotEmpty() || t.completed.isNotEmpty() || t.overdue.isNotEmpty()) {
+                        item(key = "h-today") {
+                            SectionLabel(
+                                fullDate(today, today) + if (t.overdue.isNotEmpty()) " · " + stringResource(R.string.today) else "",
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    items(t.today, key = { it.id }) { row(it, showList = true, showDue = false, Modifier.animateItem()) }
+                    items(t.completed, key = { it.id }) { row(it, showList = true, showDue = false, Modifier.animateItem()) }
+                }
+                view == Views.COMPLETED -> {
+                    val groups = completedView(all)
+                    if (groups.isEmpty()) {
+                        item(key = "empty") { EmptyState(stringResource(R.string.completed_empty_title), stringResource(R.string.completed_empty_body)) }
+                    }
+                    groups.forEach { group ->
+                        item(key = "h-${group.date}") { SectionLabel(group.date?.let { dayHeading(it, today) }.orEmpty()) }
+                        items(group.tasks, key = { it.id }) { row(it, showList = true, showDue = false, Modifier.animateItem()) }
+                    }
+                }
+                else -> {
+                    val listId = currentListId ?: TaskList.INBOX_ID
+                    val lv = listView(all, listId, sort)
+                    if (lv.open.isEmpty() && (lv.completed.isEmpty() || !showCompleted)) {
+                        item(key = "empty") {
+                            when {
+                                listId == TaskList.INBOX_ID -> EmptyState(stringResource(R.string.inbox_empty_title), stringResource(R.string.inbox_empty_body))
+                                lv.completed.isNotEmpty() -> EmptyState(stringResource(R.string.list_done_title), stringResource(R.string.list_empty_body))
+                                else -> EmptyState(stringResource(R.string.list_empty_title), stringResource(R.string.list_empty_body))
+                            }
+                        }
+                    }
+                    items(lv.open, key = { it.id }) { row(it, showList = false, showDue = true, Modifier.animateItem()) }
+                    if (showCompleted && lv.completed.isNotEmpty()) {
+                        item(key = "h-completed") { SectionLabel(stringResource(R.string.completed_count, lv.completed.size)) }
+                        items(lv.completed, key = { it.id }) { row(it, showList = false, showDue = false, Modifier.animateItem()) }
+                    }
+                }
+            }
+        }
+    }
+
+    if (adding) {
+        QuickAddSheet(
+            today = today,
+            lists = lists,
+            initialDue = if (view == Views.TODAY || view == Views.UPCOMING) today.toEpochDay() else null,
+            initialListId = currentListId?.takeIf { it in listsById } ?: TaskList.INBOX_ID,
+            onAdd = { t, notes, due, priority, listId -> vm.addTask(t, notes, due, priority, listId) },
+            onDismiss = { adding = false },
+        )
+    }
+
+    if (display) {
+        DisplaySheet(
+            showCompleted = showCompleted,
+            onShowCompleted = vm::setShowCompleted,
+            sort = if (currentListId != null) sort else null,
+            onSort = vm::setSort,
+            onDismiss = { display = false },
+        )
+    }
+
+    val scheduled = tasks?.firstOrNull { it.id == scheduleFor }
+    if (scheduled != null) {
+        DateSheet(
+            today = today,
+            current = scheduled.due,
+            onPick = { vm.setDue(setOf(scheduled.id), it); scheduleFor = null },
+            onDismiss = { scheduleFor = null },
+        )
+    }
+
+    if (rescheduleOverdue) {
+        val before = tv?.overdue.orEmpty()
+        DateSheet(
+            today = today,
+            current = null,
+            onPick = { due ->
+                rescheduleOverdue = false
+                if (before.isNotEmpty()) {
+                    vm.setDue(before.map { it.id }.toSet(), due)
+                    // Undo puts each task back on the day it had.
+                    announce(res.getQuantityString(R.plurals.rescheduled, before.size, before.size)) {
+                        before.groupBy { it.due }.forEach { (d, group) -> vm.setDue(group.map { it.id }.toSet(), d) }
+                    }
+                }
+            },
+            onDismiss = { rescheduleOverdue = false },
+        )
+    }
+
+    val acting = tasks?.firstOrNull { it.id == actionsFor }
+    if (acting != null) {
+        TaskActionsSheet(
+            task = acting,
+            lists = lists,
+            onDismiss = { actionsFor = null },
+            onToggle = { actionsFor = null; toggle(acting) },
+            onSchedule = { actionsFor = null; scheduleFor = acting.id },
+            onPriority = { vm.setPriority(setOf(acting.id), it); actionsFor = null },
+            onList = { vm.setList(setOf(acting.id), it); actionsFor = null },
+            onTrash = { actionsFor = null; trash(setOf(acting.id)) },
+        )
+    }
+
+    if (newList) {
+        ListEditDialog(
+            title = stringResource(R.string.new_list),
+            initialName = "",
+            initialColor = 6,
+            confirm = stringResource(R.string.create),
+            onDone = { name, color ->
+                newList = false
+                onView(Views.list(vm.createList(name, color)))
+            },
+            onDismiss = { newList = false },
+        )
+    }
+    if (editList && currentList != null) {
+        ListEditDialog(
+            title = stringResource(R.string.edit_list),
+            initialName = currentList.name,
+            initialColor = currentList.color,
+            confirm = stringResource(R.string.save),
+            onDone = { name, color ->
+                vm.updateList(currentList, name, color)
+                editList = false
+            },
+            onDismiss = { editList = false },
+        )
+    }
+    if (askDeleteList && currentList != null) {
+        val count = tasks.orEmpty().count { it.listId == currentList.id }
+        AlertDialog(
+            onDismissRequest = { askDeleteList = false },
+            title = { Text(stringResource(R.string.delete_list_title, listName(currentList))) },
+            text = {
+                Text(
+                    if (count == 0) stringResource(R.string.delete_list_body_empty)
+                    else res.getQuantityString(R.plurals.delete_list_body, count, count),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askDeleteList = false
+                    vm.deleteList(currentList.id)
+                    onView(Views.BROWSE)
+                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { askDeleteList = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/**
+ * Upcoming: the month and this week's days at the top (swipe for other weeks, tap a day to jump to it), then every
+ * day in order, empty days shown faintly.
+ */
+@Composable
+private fun UpcomingPage(
+    groups: List<DayGroup>,
+    busy: Set<LocalDate>,
+    today: LocalDate,
+    padding: PaddingValues,
+    row: @Composable LazyItemScope.(Task, Boolean) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var anchor by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    var calendar by rememberSaveable { mutableStateOf(false) }
+
+    // Where each day's heading sits in the list, for jumping to it: the strip is item 0.
+    val headingIndex = remember(groups) {
+        val map = HashMap<LocalDate?, Int>()
+        var index = 1
+        groups.forEach { g ->
+            map[g.date] = index
+            index += 1 + g.tasks.size
+        }
+        map
+    }
+
+    fun jumpTo(day: LocalDate) {
+        anchor = day.toEpochDay()
+        val index = if (!day.isAfter(today)) {
+            headingIndex[null] ?: headingIndex[today]
+        } else {
+            headingIndex[day]
+        } ?: return
+        scope.launch { listState.animateScrollToItem(index) }
+    }
+
+    Column(Modifier.fillMaxSize().padding(padding)) {
+        WeekStrip(
+            anchor = LocalDate.ofEpochDay(anchor),
+            today = today,
+            busy = busy,
+            onWeek = { anchor = LocalDate.ofEpochDay(anchor).plusWeeks(it.toLong()).toEpochDay() },
+            onDay = ::jumpTo,
+            onMonth = { calendar = true },
+        )
+        HorizontalDivider()
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item(key = "top") { Box(Modifier.height(1.dp)) }
+            groups.forEach { group ->
+                val date = group.date
+                item(key = "h-${date ?: "overdue"}") {
+                    if (date == null) {
+                        SectionLabel(stringResource(R.string.overdue), OverdueRed)
+                    } else {
+                        SectionLabel(
+                            dayHeading(date, today),
+                            color = if (group.tasks.isEmpty()) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+                }
+                items(group.tasks, key = { it.id }) { row(it, group.overdue) }
+            }
+        }
+    }
+
+    if (calendar) {
+        CalendarDialog(
+            initial = anchor,
+            onPick = { calendar = false; jumpTo(LocalDate.ofEpochDay(it)) },
+            onDismiss = { calendar = false },
+        )
+    }
+}
+
+@Composable
+private fun WeekStrip(
+    anchor: LocalDate,
+    today: LocalDate,
+    busy: Set<LocalDate>,
+    onWeek: (Int) -> Unit,
+    onDay: (LocalDate) -> Unit,
+    onMonth: () -> Unit,
+) {
+    val firstDay = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
+    val days = weekOf(anchor, firstDay)
+    var drag by remember { mutableFloatStateOf(0f) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { drag = 0f },
+                    onDragEnd = {
+                        if (drag < -80f) onWeek(1) else if (drag > 80f) onWeek(-1)
+                        drag = 0f
+                    },
+                    onHorizontalDrag = { _, amount -> drag += amount },
+                )
+            }
+            .padding(horizontal = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onMonth) {
+                Text(
+                    days.first().format(DateTimeFormatter.ofPattern("MMMM yyyy")),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+            }
+            Box(Modifier.weight(1f))
+            IconButton(onClick = { onWeek(-1) }) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_week))
+            }
+            IconButton(onClick = { onWeek(1) }) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.next_week_strip))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            days.forEach { day ->
+                val isToday = day == today
+                val past = day.isBefore(today)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(role = Role.Button, onClickLabel = fullDate(day, today)) { onDay(day) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            day.dayOfMonth.toString(),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                            textAlign = TextAlign.Center,
+                            color = when {
+                                isToday -> MaterialTheme.colorScheme.onPrimary
+                                past -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+                    Box(Modifier.padding(top = 3.dp).size(4.dp).clip(CircleShape).background(
+                        if (day in busy && !past) MaterialTheme.colorScheme.onSurfaceVariant else Color.Transparent,
+                    ))
+                }
+            }
+        }
+    }
+}
+
+/** Browse: Search, your lists with a + to add one, then Completed, Trash and About. */
+private fun LazyListScope.browse(
+    lists: List<TaskList>,
+    openCounts: Map<String, Int>,
+    onSearch: () -> Unit,
+    onNewList: () -> Unit,
+    onList: (String) -> Unit,
+    onCompleted: () -> Unit,
+    onTrash: () -> Unit,
+    onAbout: () -> Unit,
+) {
+    item(key = "search") {
+        BrowseRow(icon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            label = stringResource(R.string.search), onClick = onSearch)
+    }
+    item(key = "h-lists") {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.my_lists),
+                modifier = Modifier.weight(1f).padding(start = 4.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            IconButton(onClick = onNewList) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_list)) }
+        }
+    }
+    val own = lists.filter { !it.isInbox }
+    if (own.isEmpty()) {
+        item(key = "no-lists") {
+            Text(
+                stringResource(R.string.no_lists),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    items(own, key = { "list-${it.id}" }) { list ->
+        BrowseRow(
+            icon = { ListMark(list, big = true, modifier = Modifier.padding(horizontal = 4.dp)) },
+            label = listName(list),
+            count = openCounts[list.id],
+            onClick = { onList(list.id) },
+        )
+    }
+    item(key = "more") {
+        Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BrowseRow(icon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null) }, label = stringResource(R.string.completed), onClick = onCompleted)
+            BrowseRow(icon = { Icon(Icons.Outlined.Delete, contentDescription = null) }, label = stringResource(R.string.trash), onClick = onTrash)
+            BrowseRow(icon = { Icon(Icons.Outlined.Info, contentDescription = null) }, label = stringResource(R.string.about_app), onClick = onAbout)
+        }
+    }
+}
+
+@Composable
+private fun BrowseRow(icon: @Composable () -> Unit, label: String, count: Int? = null, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { icon() }
+            Text(label, modifier = Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (count != null && count > 0) {
+                Text(count.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** "Thursday, Dec 10 · Today", "Friday, Dec 11 · Tomorrow", "Saturday, Dec 12". */
+@Composable
+fun dayHeading(date: LocalDate, today: LocalDate): String {
+    val full = fullDate(date, today)
+    return when (date) {
+        today -> full + " · " + stringResource(R.string.today)
+        today.plusDays(1) -> full + " · " + stringResource(R.string.tomorrow)
+        today.minusDays(1) -> full + " · " + stringResource(R.string.yesterday)
+        else -> full
+    }
+}
+
+/** What a long-press offers: complete, date, priority, list, and last, in red, delete. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TaskActionsSheet(
+    task: Task,
+    lists: List<TaskList>,
+    onDismiss: () -> Unit,
+    onToggle: () -> Unit,
+    onSchedule: () -> Unit,
+    onPriority: (Int) -> Unit,
+    onList: (String) -> Unit,
+    onTrash: () -> Unit,
+) {
+    var listMenu by remember { mutableStateOf(false) }
+    val clear = ListItemDefaults.colors(containerColor = Color.Transparent)
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(bottom = 24.dp)) {
+            Text(
+                task.title.ifBlank { stringResource(R.string.untitled_task) },
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(if (task.isCompleted) R.string.mark_not_done else R.string.mark_done)) },
+                leadingContent = { Icon(if (task.isCompleted) Icons.Outlined.RadioButtonUnchecked else Icons.Outlined.CheckCircle, contentDescription = null) },
+                colors = clear,
+                modifier = Modifier.clickable(onClick = onToggle),
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.set_date)) },
+                leadingContent = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+                colors = clear,
+                modifier = Modifier.clickable(onClick = onSchedule),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                Priority.entries.reversed().forEach { p ->
+                    val selected = p.value == task.priority
+                    IconButton(onClick = { onPriority(p.value) }) {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape)
+                                .background(if (selected) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Filled.Flag, contentDescription = priorityName(p.value), tint = priorityColor(p.value))
+                        }
+                    }
+                }
+            }
+            Box {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.move_to_list)) },
+                    supportingContent = { Text(listName(lists.firstOrNull { it.id == task.listId })) },
+                    leadingContent = { Icon(Icons.Outlined.Inbox, contentDescription = null) },
+                    colors = clear,
+                    modifier = Modifier.clickable { listMenu = true },
+                )
+                DropdownMenu(expanded = listMenu, onDismissRequest = { listMenu = false }) {
+                    ListMenuItems(lists = lists, current = task.listId, onPick = { listMenu = false; onList(it) })
+                }
+            }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.delete_task), color = MaterialTheme.colorScheme.error) },
+                leadingContent = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                colors = clear,
+                modifier = Modifier.clickable(onClick = onTrash),
+            )
+        }
+    }
+}

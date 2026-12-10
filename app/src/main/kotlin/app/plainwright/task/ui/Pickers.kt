@@ -1,0 +1,282 @@
+package app.plainwright.task.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Weekend
+import androidx.compose.material.icons.outlined.WbTwilight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import app.plainwright.task.R
+import app.plainwright.task.data.TaskList
+import app.plainwright.task.model.Priority
+import app.plainwright.task.model.QuickDates
+import app.plainwright.task.model.TaskSort
+import app.plainwright.task.model.dueLabel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private const val DAY_MS = 24L * 60 * 60 * 1000
+
+/** One quick date choice: what it's called, its icon, and the day it means (null clears the date). */
+private data class DateChoice(val label: Int, val icon: ImageVector, val day: LocalDate?)
+
+private fun dateChoices(today: LocalDate, hasDate: Boolean): List<DateChoice> = buildList {
+    add(DateChoice(R.string.today, Icons.Outlined.LightMode, QuickDates.today(today)))
+    add(DateChoice(R.string.tomorrow, Icons.Outlined.WbTwilight, QuickDates.tomorrow(today)))
+    add(DateChoice(R.string.this_weekend, Icons.Outlined.Weekend, QuickDates.thisWeekend(today)))
+    add(DateChoice(R.string.next_week, Icons.AutoMirrored.Filled.ArrowForward, QuickDates.nextWeek(today)))
+    if (hasDate) add(DateChoice(R.string.no_date, Icons.Outlined.DoNotDisturbOn, null))
+}
+
+/** The day a quick choice means, the way the date sheet shows it on the right: "Fri", or "Mon Dec 14" further away. */
+private fun choiceDay(day: LocalDate, today: LocalDate): String =
+    day.format(DateTimeFormatter.ofPattern(if (day.isBefore(today.plusDays(7))) "EEE" else "EEE MMM d"))
+
+/**
+ * Picking a date, the same everywhere: the current date at the top, quick choices with the day each means,
+ * then a month calendar. Tapping a choice or a day picks it and closes the sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateSheet(today: LocalDate, current: Long?, onPick: (Long?) -> Unit, onDismiss: () -> Unit) {
+    val calendar = rememberDatePickerState(initialSelectedDateMillis = current?.let { it * DAY_MS })
+    LaunchedEffect(calendar) {
+        val picked = snapshotFlow { calendar.selectedDateMillis }.drop(1).first { it != null }
+        if (picked != null) onPick(Math.floorDiv(picked, DAY_MS))
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            Text(
+                current?.let { dueText(dueLabel(LocalDate.ofEpochDay(it), today)) } ?: stringResource(R.string.no_date),
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = current?.let { dueColor(it, today) } ?: MaterialTheme.colorScheme.onSurface,
+            )
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            dateChoices(today, current != null).forEach { choice ->
+                val tint = choice.day?.let { dueColor(it.toEpochDay(), today) } ?: MaterialTheme.colorScheme.onSurfaceVariant
+                ListItem(
+                    headlineContent = { Text(stringResource(choice.label)) },
+                    leadingContent = { Icon(choice.icon, contentDescription = null, tint = tint) },
+                    trailingContent = { if (choice.day != null) Text(choiceDay(choice.day, today)) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onPick(choice.day?.toEpochDay()) },
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            DatePicker(state = calendar, title = null, headline = null, showModeToggle = false)
+        }
+    }
+}
+
+/** A month calendar in a dialog, for jumping to a day in Upcoming. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CalendarDialog(initial: Long?, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial?.let { it * DAY_MS })
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { state.selectedDateMillis?.let { onPick(Math.floorDiv(it, DAY_MS)) } ?: onDismiss() }) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) {
+        DatePicker(state = state)
+    }
+}
+
+/** Priority choices for a dropdown menu, Priority 1 first, each with its flag colour. */
+@Composable
+fun PriorityMenuItems(current: Int, onPick: (Int) -> Unit) {
+    Priority.entries.reversed().forEach { p ->
+        DropdownMenuItem(
+            text = { Text(priorityName(p.value)) },
+            leadingIcon = { Icon(Icons.Filled.Flag, contentDescription = null, tint = priorityColor(p.value)) },
+            trailingIcon = { if (p.value == current) Icon(Icons.Filled.Check, contentDescription = null) },
+            onClick = { onPick(p.value) },
+        )
+    }
+}
+
+/** List choices for a dropdown menu: Inbox first, then the user's lists. */
+@Composable
+fun ListMenuItems(lists: List<TaskList>, current: String, onPick: (String) -> Unit) {
+    lists.sortedByDescending { it.isInbox }.forEach { list ->
+        DropdownMenuItem(
+            text = { Text(listName(list)) },
+            leadingIcon = {
+                if (list.isInbox) Icon(Icons.Outlined.Inbox, contentDescription = null) else ListMark(list, Modifier.padding(horizontal = 6.dp))
+            },
+            trailingIcon = { if (list.id == current) Icon(Icons.Filled.Check, contentDescription = null) },
+            onClick = { onPick(list.id) },
+        )
+    }
+}
+
+/** Name and colour for a new list, or for one being changed. */
+@Composable
+fun ListEditDialog(
+    title: String,
+    initialName: String,
+    initialColor: Int,
+    confirm: String,
+    onDone: (name: String, color: Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var color by rememberSaveable { mutableStateOf(initialColor) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.replace('\n', ' ') },
+                    label = { Text(stringResource(R.string.list_name)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                Spacer(Modifier.height(20.dp))
+                ColorDots(selected = color, onPick = { color = it })
+            }
+        },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onDone(name, color) }) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * The Display sheet from the top bar: show completed tasks on or off and, on lists, how to sort.
+ * Changes apply straight away; Done closes the sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DisplaySheet(
+    showCompleted: Boolean,
+    onShowCompleted: (Boolean) -> Unit,
+    sort: TaskSort?,
+    onSort: (TaskSort) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            Text(
+                stringResource(R.string.display),
+                modifier = Modifier.padding(start = 8.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onShowCompleted(!showCompleted) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.CheckCircle, contentDescription = null)
+                    Text(stringResource(R.string.completed_tasks), modifier = Modifier.weight(1f).padding(start = 16.dp))
+                    Switch(checked = showCompleted, onCheckedChange = onShowCompleted)
+                }
+            }
+            if (sort != null) {
+                Text(
+                    stringResource(R.string.sort),
+                    modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column {
+                        listOf(
+                            TaskSort.DUE to R.string.sort_due,
+                            TaskSort.PRIORITY to R.string.sort_priority,
+                            TaskSort.CREATED to R.string.sort_created,
+                            TaskSort.TITLE to R.string.sort_title,
+                        ).forEach { (option, label) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(selected = option == sort, role = Role.RadioButton) { onSort(option) }
+                                    .padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = option == sort, onClick = null, modifier = Modifier.padding(12.dp))
+                                Text(stringResource(label))
+                            }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.End) {
+                Button(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+            }
+        }
+    }
+}
+
+/** A small round colour dot. */
+@Composable
+fun Dot(color: Color, size: Int = 8) {
+    Box(Modifier.size(size.dp).clip(CircleShape).background(color))
+}

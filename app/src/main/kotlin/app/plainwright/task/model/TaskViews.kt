@@ -1,0 +1,131 @@
+package app.plainwright.task.model
+
+import app.plainwright.task.data.Task
+import app.plainwright.task.data.TaskList
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** The four priorities people know, highest last; the flag colours live in the UI. */
+enum class Priority(val value: Int) {
+    NONE(0), LOW(1), MEDIUM(2), HIGH(3);
+
+    /** The number people know it by: Priority 1 is the most important, Priority 4 the normal one. */
+    val level: Int get() = 4 - value
+
+    companion object {
+        fun of(value: Int): Priority = entries.firstOrNull { it.value == value } ?: NONE
+    }
+}
+
+enum class TaskSort { DUE, PRIORITY, CREATED, TITLE }
+
+val Task.isCompleted: Boolean get() = completedAt != null
+
+/** Tasks with no date go last; among the rest, earlier first. */
+private val byDue: Comparator<Task> = compareBy<Task> { it.due == null }.thenBy { it.due ?: 0L }
+private val byPriority: Comparator<Task> = compareByDescending { it.priority }
+private val byCreated: Comparator<Task> = compareBy<Task> { it.createdAt }.thenBy { it.id }
+
+fun sortTasks(tasks: List<Task>, sort: TaskSort): List<Task> = tasks.sortedWith(
+    when (sort) {
+        TaskSort.DUE -> byDue.then(byPriority).then(byCreated)
+        TaskSort.PRIORITY -> byPriority.then(byDue).then(byCreated)
+        TaskSort.CREATED -> byCreated
+        TaskSort.TITLE -> compareBy<Task> { it.title.isBlank() }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title.trim() }
+            .then(byCreated)
+    },
+)
+
+/**
+ * What Today shows: open tasks that are late, then open tasks due today, most important first,
+ * and, when [includeCompleted], today's tasks already done, most recently done first.
+ */
+data class TodayView(val overdue: List<Task>, val today: List<Task>, val completed: List<Task> = emptyList()) {
+    val isEmpty: Boolean get() = overdue.isEmpty() && today.isEmpty()
+    /** How many tasks are still to do: the number under the title. */
+    val openCount: Int get() = overdue.size + today.size
+}
+
+fun todayView(tasks: List<Task>, today: LocalDate, includeCompleted: Boolean = false): TodayView {
+    val open = tasks.filter { !it.isCompleted && it.due != null }
+    val t = today.toEpochDay()
+    return TodayView(
+        overdue = open.filter { it.due!! < t }.sortedWith(byDue.then(byPriority).then(byCreated)),
+        today = open.filter { it.due == t }.sortedWith(byPriority.then(byCreated)),
+        completed = if (includeCompleted) {
+            tasks.filter { it.isCompleted && it.due == t }.sortedByDescending { it.completedAt }
+        } else {
+            emptyList()
+        },
+    )
+}
+
+/** One heading in Upcoming: a day, or the late tasks when [date] is null. */
+data class DayGroup(val date: LocalDate?, val tasks: List<Task>) {
+    val overdue: Boolean get() = date == null
+}
+
+/**
+ * Upcoming: late tasks first, then every day from today on, in order, empty days included, for at least
+ * [minDays] days and up to the last day that has a task. Open tasks come first in each day, most important first;
+ * with [includeCompleted], the day's done tasks follow them.
+ */
+fun upcomingView(tasks: List<Task>, today: LocalDate, minDays: Int = 14, includeCompleted: Boolean = false): List<DayGroup> {
+    val t = today.toEpochDay()
+    val dated = tasks.filter { it.due != null && (includeCompleted || !it.isCompleted) }
+    val overdue = dated.filter { !it.isCompleted && it.due!! < t }.sortedWith(byDue.then(byPriority).then(byCreated))
+    val byDay = dated.filter { it.due!! >= t }.groupBy { it.due!! }
+    val last = maxOf(t + minDays - 1, byDay.keys.maxOrNull() ?: t)
+    val days = (t..last).map { day ->
+        val group = byDay[day].orEmpty()
+        DayGroup(
+            LocalDate.ofEpochDay(day),
+            group.filter { !it.isCompleted }.sortedWith(byPriority.then(byCreated)) +
+                group.filter { it.isCompleted }.sortedByDescending { it.completedAt },
+        )
+    }
+    return (if (overdue.isEmpty()) emptyList() else listOf(DayGroup(null, overdue))) + days
+}
+
+/** The days that have open tasks due, for the dots under the Upcoming week strip. */
+fun busyDays(tasks: List<Task>): Set<LocalDate> =
+    tasks.filter { !it.isCompleted && it.due != null }.map { LocalDate.ofEpochDay(it.due!!) }.toSet()
+
+/** One list: its open tasks in [sort] order, and its completed tasks, most recently done first. */
+data class ListView(val open: List<Task>, val completed: List<Task>)
+
+fun listView(tasks: List<Task>, listId: String, sort: TaskSort): ListView {
+    val inList = tasks.filter { it.listId == listId }
+    return ListView(
+        open = sortTasks(inList.filter { !it.isCompleted }, sort),
+        completed = inList.filter { it.isCompleted }.sortedByDescending { it.completedAt },
+    )
+}
+
+/** Completed tasks grouped by the day they were done, newest day first. */
+fun completedView(tasks: List<Task>, zone: ZoneId = ZoneId.systemDefault()): List<DayGroup> =
+    tasks.filter { it.isCompleted }
+        .sortedByDescending { it.completedAt }
+        .groupBy { dayOf(it.completedAt!!, zone) }
+        .map { (day, group) -> DayGroup(day, group) }
+
+/** Tasks whose title, description or sub-tasks contain [query]: open ones first by date, then completed ones. */
+fun searchTasks(tasks: List<Task>, query: String): List<Task> {
+    val q = query.trim()
+    if (q.isEmpty()) return emptyList()
+    val hits = tasks.filter {
+        it.title.contains(q, ignoreCase = true) || it.notes.contains(q, ignoreCase = true) ||
+            Subtasks.parse(it.subtasks).any { s -> s.text.contains(q, ignoreCase = true) }
+    }
+    return sortTasks(hits.filter { !it.isCompleted }, TaskSort.DUE) +
+        hits.filter { it.isCompleted }.sortedByDescending { it.completedAt }
+}
+
+/** Lists whose name contains [query], Inbox first, then in the order they were made. */
+fun searchLists(lists: List<TaskList>, query: String, inboxName: String): List<TaskList> {
+    val q = query.trim()
+    if (q.isEmpty()) return emptyList()
+    return lists.filter { (if (it.isInbox) inboxName else it.name).contains(q, ignoreCase = true) }
+        .sortedWith(compareByDescending<TaskList> { it.isInbox }.thenBy { it.createdAt })
+}
