@@ -4,7 +4,7 @@
 
 A free, open-source to-do list and planner for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
 
-> **Status: in development, version 0.0.1.** There is no release yet. The features below are the plan for Plainwright 1.0 and may change before release.
+> **Status: in development, version 0.0.2.** There is no release yet. Tasks, lists, due dates, priorities, Today, Upcoming, search and the Trash work; reminders come later. The features below are the plan for Plainwright 1.0 and may change before release.
 > To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
 
 TaskWright keeps your to-dos, due dates and reminders in one place. Today shows what needs doing now; Upcoming shows the week ahead.
@@ -44,6 +44,11 @@ On Windows use `gradlew.bat assembleDebug`. The app is written to `app/build/out
 If you cloned without `--recursive`, run `git submodule update --init` first.
 
 Every push and pull request is also built on GitHub Actions; the debug APK is attached to each run.
+
+## How it should feel
+
+TaskWright should feel familiar to anyone coming from Todoist or TickTick: the buttons are where your thumb expects them.
+[docs/FEEL.md](docs/FEEL.md) lists what we keep, what we leave out on purpose, and how that page was written without copying anyone.
 
 ## What changed
 
