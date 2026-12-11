@@ -1,11 +1,13 @@
 package app.plainwright.task.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,8 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -114,15 +121,24 @@ fun headingDate(date: LocalDate): String = date.format(DateTimeFormatter.ofPatte
 fun fullDate(date: LocalDate, today: LocalDate): String =
     date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "EEEE, MMM d" else "EEEE, MMM d, yyyy"))
 
-/** The round tick: an empty ring in the priority colour, or filled with a tick when done. */
+/**
+ * The round tick: an empty ring in the priority colour, or filled with a tick when done.
+ * Screen readers hear it as a checkbox, ticked or not, named after the task ([name]).
+ */
 @Composable
-fun TickCircle(done: Boolean, priority: Int, onClick: () -> Unit, size: Dp = 22.dp) {
+fun TickCircle(done: Boolean, priority: Int, onClick: () -> Unit, size: Dp = 22.dp, name: String? = null) {
     val color = priorityColor(priority)
     val label = stringResource(if (done) R.string.mark_not_done else R.string.mark_done)
+    // Light circles (Priority 4 in dark mode) get a dark tick; a white one would hardly show.
+    val tick = if (color.luminance() > 0.5f) MaterialTheme.colorScheme.surface else Color.White
     Box(
         modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
+            .semantics {
+                toggleableState = ToggleableState(done)
+                if (name != null) contentDescription = name
+            }
             .clickable(onClick = onClick, role = Role.Checkbox, onClickLabel = label),
         contentAlignment = Alignment.Center,
     ) {
@@ -136,7 +152,7 @@ fun TickCircle(done: Boolean, priority: Int, onClick: () -> Unit, size: Dp = 22.
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(size * 0.7f))
+            if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = tick, modifier = Modifier.size(size * 0.7f))
         }
     }
 }
@@ -171,22 +187,31 @@ fun EmptyState(title: String, body: String?) {
     }
 }
 
-/** A row of colour dots to pick a list colour. */
+/**
+ * A row of colour dots to pick a list colour. Each dot shares the row's width, so all nine fit on a small phone,
+ * and the whole slot around a dot can be tapped. Screen readers hear each colour's name and which one is picked.
+ */
 @Composable
 fun ColorDots(selected: Int, onPick: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().selectableGroup()) {
         ListColors.all.forEachIndexed { index, c ->
             val name = stringResource(c.name)
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(c.color)
-                    .clickable(onClickLabel = name, role = Role.RadioButton) { onPick(index) },
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .selectable(selected = index == selected, role = Role.RadioButton) { onPick(index) }
+                    .semantics { contentDescription = name },
                 contentAlignment = Alignment.Center,
             ) {
-                if (index == selected) {
-                    Icon(Icons.Filled.Check, contentDescription = name, tint = Color.White, modifier = Modifier.size(18.dp))
+                Box(
+                    modifier = Modifier.size(28.dp).clip(CircleShape).background(c.color),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (index == selected) {
+                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }

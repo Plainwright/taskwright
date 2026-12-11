@@ -52,10 +52,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -64,7 +68,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.dueLabel
-import app.plainwright.task.model.today
 import java.time.LocalDate
 
 /**
@@ -100,7 +103,7 @@ fun DetailSheet(
     var priorityMenu by remember { mutableStateOf(false) }
     var listMenu by remember { mutableStateOf(false) }
     var dateSheet by rememberSaveable { mutableStateOf(false) }
-    val today = today(System.currentTimeMillis())
+    val today = LocalToday.current
 
     ModalBottomSheet(onDismissRequest = { close() }) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
@@ -126,9 +129,10 @@ fun DetailSheet(
                         }
                         Text(
                             listName(list),
-                            modifier = Modifier.padding(start = 6.dp),
+                            modifier = Modifier.weight(1f, fill = false).padding(start = 6.dp),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -159,7 +163,13 @@ fun DetailSheet(
 
             Row(verticalAlignment = Alignment.Top) {
                 Box(Modifier.padding(top = 4.dp)) {
-                    TickCircle(done = done, priority = s.priority, onClick = vm::toggleCompleted, size = 24.dp)
+                    TickCircle(
+                        done = done,
+                        priority = s.priority,
+                        onClick = vm::toggleCompleted,
+                        size = 24.dp,
+                        name = s.title.ifBlank { stringResource(R.string.untitled_task) },
+                    )
                 }
                 TextField(
                     value = s.title,
@@ -190,7 +200,10 @@ fun DetailSheet(
             val dateColor = d?.let { if (done) MaterialTheme.colorScheme.onSurfaceVariant else dueColor(it, today) }
                 ?: MaterialTheme.colorScheme.onSurfaceVariant
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { dateSheet = true }.padding(horizontal = 12.dp, vertical = 14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = stringResource(R.string.set_date), role = Role.Button) { dateSheet = true }
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = dateColor)
@@ -229,7 +242,13 @@ fun DetailSheet(
             s.subtasks.forEach { item ->
                 val requester = focusers.getOrPut(item.key) { FocusRequester() }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = item.done, onCheckedChange = { vm.toggleSubtask(item.key) })
+                    // Named after its sub-task, so a screen reader says which one it ticks.
+                    val subtaskName = item.text.ifBlank { stringResource(R.string.subtask_hint) }
+                    Checkbox(
+                        checked = item.done,
+                        onCheckedChange = { vm.toggleSubtask(item.key) },
+                        modifier = Modifier.semantics { contentDescription = subtaskName },
+                    )
                     TextField(
                         value = item.text,
                         onValueChange = { text ->

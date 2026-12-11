@@ -60,7 +60,6 @@ import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.isCompleted
 import app.plainwright.task.model.searchLists
 import app.plainwright.task.model.searchTasks
-import app.plainwright.task.model.today
 import kotlinx.coroutines.launch
 
 /**
@@ -85,7 +84,7 @@ fun SearchScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val res = LocalContext.current.resources
-    val today = today(System.currentTimeMillis())
+    val today = LocalToday.current
     val listsById = lists.associateBy { it.id }
     val inboxName = stringResource(R.string.inbox)
 

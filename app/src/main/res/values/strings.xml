@@ -27,6 +27,7 @@
     </plurals>
     <string name="previous_week">Previous week</string>
     <string name="next_week_strip">Following week</string>
+    <string name="day_has_tasks">%1$s, has tasks</string>
 
     <!-- Empty states -->
     <string name="today_empty_title">Nothing due today</string>
@@ -64,6 +65,7 @@
     <string name="date">Date</string>
     <string name="priority">Priority</string>
     <string name="this_weekend">This weekend</string>
+    <string name="next_weekend">Next weekend</string>
     <string name="next_week">Next week</string>
     <string name="no_date">No date</string>
     <string name="set_date">Set a date</string>

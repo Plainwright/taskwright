@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -82,7 +84,14 @@ private data class DateChoice(val label: Int, val icon: ImageVector, val day: Lo
 private fun dateChoices(today: LocalDate, hasDate: Boolean): List<DateChoice> = buildList {
     add(DateChoice(R.string.today, Icons.Outlined.LightMode, QuickDates.today(today)))
     add(DateChoice(R.string.tomorrow, Icons.Outlined.WbTwilight, QuickDates.tomorrow(today)))
-    add(DateChoice(R.string.this_weekend, Icons.Outlined.Weekend, QuickDates.thisWeekend(today)))
+    // On Saturday and Sunday the choice means the weekend after, so it says so.
+    add(
+        DateChoice(
+            if (QuickDates.isWeekend(today)) R.string.next_weekend else R.string.this_weekend,
+            Icons.Outlined.Weekend,
+            QuickDates.thisWeekend(today),
+        ),
+    )
     add(DateChoice(R.string.next_week, Icons.AutoMirrored.Filled.ArrowForward, QuickDates.nextWeek(today)))
     if (hasDate) add(DateChoice(R.string.no_date, Icons.Outlined.DoNotDisturbOn, null))
 }
@@ -230,13 +239,17 @@ fun DisplaySheet(
                 fontWeight = FontWeight.Bold,
             )
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                // One control for screen readers: the row is the switch.
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { onShowCompleted(!showCompleted) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = showCompleted, role = Role.Switch, onValueChange = onShowCompleted)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Outlined.CheckCircle, contentDescription = null)
                     Text(stringResource(R.string.completed_tasks), modifier = Modifier.weight(1f).padding(start = 16.dp))
-                    Switch(checked = showCompleted, onCheckedChange = onShowCompleted)
+                    Switch(checked = showCompleted, onCheckedChange = null)
                 }
             }
             if (sort != null) {
@@ -247,7 +260,7 @@ fun DisplaySheet(
                     fontWeight = FontWeight.Bold,
                 )
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Column {
+                    Column(Modifier.selectableGroup()) {
                         listOf(
                             TaskSort.DUE to R.string.sort_due,
                             TaskSort.PRIORITY to R.string.sort_priority,

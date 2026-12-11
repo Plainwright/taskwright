@@ -62,7 +62,8 @@ fun TaskRow(
     onSchedule: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state = rememberSwipeToDismissBoxState()
+    // A swipe has to cover 40% of the card, so a sideways nudge while scrolling doesn't complete or move a task.
+    val state = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * 0.4f })
     val scope = rememberCoroutineScope()
     SwipeToDismissBox(
         state = state,
@@ -118,10 +119,11 @@ private fun RowContent(
             .padding(end = 14.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.padding(top = 2.dp)) { TickCircle(done = done, priority = task.priority, onClick = onToggle) }
+        val title = task.title.ifBlank { stringResource(R.string.untitled_task) }
+        Box(Modifier.padding(top = 2.dp)) { TickCircle(done = done, priority = task.priority, onClick = onToggle, name = title) }
         Column(Modifier.weight(1f).padding(top = 12.dp, bottom = 8.dp)) {
             Text(
-                text = task.title.ifBlank { stringResource(R.string.untitled_task) },
+                text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (done) muted else MaterialTheme.colorScheme.onSurface,
                 textDecoration = if (done) TextDecoration.LineThrough else null,

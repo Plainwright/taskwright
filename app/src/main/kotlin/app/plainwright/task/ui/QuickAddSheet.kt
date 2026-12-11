@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
@@ -168,7 +169,13 @@ fun QuickAddSheet(
                         } else {
                             ListMark(list)
                         }
-                        Text(listName(list), modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+                        // A long list name shortens with "…" so the arrow stays in view.
+                        Text(
+                            listName(list),
+                            modifier = Modifier.weight(1f, fill = false).padding(start = 6.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
                     }
                     DropdownMenu(expanded = listMenu, onDismissRequest = { listMenu = false }) {

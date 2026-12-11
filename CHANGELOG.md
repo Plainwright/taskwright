@@ -3,6 +3,43 @@
 Everything added, changed or removed in TaskWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.4] - 2026-12-11
+
+Fixes from using 0.0.3 every day: dates that stayed on yesterday, a Back button that left too soon, an Upcoming
+strip that lost its place, accidental swipes, and clearer labels for screen readers. No new features.
+
+### Fixed
+- Today, Upcoming and the date colours move on at midnight and whenever you come back to TaskWright, instead of
+  staying on yesterday until something else changed.
+- Back from Inbox, Upcoming or Browse goes to Today first, instead of closing TaskWright.
+- Upcoming: the week strip follows the list as you scroll, and swiping the strip or tapping its arrows moves the list
+  to that week. Picking a day far ahead, in the strip or the calendar, now gets there; before, nothing happened past
+  the last day with a task. The previous-week arrow is off on this week, since Upcoming has no past days.
+- Upcoming: the day at the top of the list is ringed in the strip, and + starts new tasks on that day instead of
+  always on today.
+- A swipe has to cover 40% of a card before it completes a task or opens the date sheet, so a sideways nudge while
+  scrolling no longer ticks a task off.
+- With completed tasks shown, a late task you tick off today stays in Today, and under today in Upcoming, instead of
+  vanishing.
+- On Saturday and Sunday the date sheet calls the following Saturday "Next weekend" instead of "This weekend".
+- Sorting a list by name puts accented letters with their base letter ("Éclair" next to "Egg"), not after Z.
+- Dark mode: the tick on a completed Priority 4 task was white on light grey; it is now dark and easy to see.
+- Long list names in quick add and the task sheet end in "…", so the arrow beside them stays in view.
+- A new list no longer shows "Inbox" as its title for a moment after you make it.
+- The list colour dots fit on small phones, and the whole space around each dot can be tapped.
+
+### Accessibility
+- The round tick tells screen readers whether a task is done and which task it is; sub-task checkboxes say which
+  sub-task they tick.
+- List colours are read out by name with the picked one marked, and the priority flags in the long-press sheet say
+  which one is set.
+- Days in the Upcoming strip are read as full dates, with "has tasks" on busy days.
+- In the Display sheet, "Completed tasks" is one switch instead of a row and a separate switch.
+- The date in the task sheet says what tapping it does.
+
+### Permissions
+- None.
+
 ## [0.0.3] - 2026-12-10
 
 A "feels like home" pass: TaskWright was checked against real screenshots of Todoist and changed to match where
