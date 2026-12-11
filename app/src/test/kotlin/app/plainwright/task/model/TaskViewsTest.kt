@@ -115,6 +115,29 @@ class TaskViewsTest {
     }
 
     @Test
+    fun lateTasksTickedOffTodayStayInTodayWhenDoneTasksAreShown() {
+        val noon = today.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        val dayMs = 24L * 60 * 60 * 1000
+        val tasks = listOf(
+            task("late-done-today", due = "2026-12-08", completedAt = noon),
+            task("late-done-yesterday", due = "2026-12-08", completedAt = noon - dayMs),
+            task("due-today-done", due = "2026-12-10", completedAt = noon - 1),
+            task("late-open", due = "2026-12-09"),
+        )
+        val view = todayView(tasks, today, includeCompleted = true, zone = ZoneOffset.UTC)
+        assertEquals(listOf("late-done-today", "due-today-done"), view.completed.ids())
+        assertEquals(listOf("late-open"), view.overdue.ids())
+        assertTrue(todayView(tasks, today, zone = ZoneOffset.UTC).completed.isEmpty())
+
+        val upcoming = upcomingView(tasks, today, includeCompleted = true, zone = ZoneOffset.UTC)
+        assertEquals(listOf("late-open"), upcoming[0].tasks.ids())
+        assertEquals(today, upcoming[1].date)
+        assertEquals(listOf("late-done-today", "due-today-done"), upcoming[1].tasks.ids())
+        // Without done tasks, today is empty: the late open task stays under Overdue.
+        assertTrue(upcomingView(tasks, today, zone = ZoneOffset.UTC)[1].tasks.isEmpty())
+    }
+
+    @Test
     fun busyDaysAreDaysWithOpenTasks() {
         val tasks = listOf(task("a", due = "2026-12-11"), task("b", due = "2026-12-12", completedAt = 1), task("c"))
         assertEquals(setOf(LocalDate.parse("2026-12-11")), busyDays(tasks))
@@ -170,6 +193,17 @@ class TaskViewsTest {
             listOf("a-high-nodate", "b-none-late", "c-low-soon", "d-high-soon", "untitled"),
             sortTasks(tasks, TaskSort.TITLE).ids(),
         )
+    }
+
+    @Test
+    fun sortByNamePutsAccentedLettersWithTheirBaseLetter() {
+        val tasks = listOf(
+            task("zebra", title = "Zebra"),
+            task("eclair", title = "Éclair"),
+            task("fig", title = "fig"),
+            task("egg", title = "egg"),
+        )
+        assertEquals(listOf("eclair", "egg", "fig", "zebra"), sortTasks(tasks, TaskSort.TITLE).ids())
     }
 
     @Test

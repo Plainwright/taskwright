@@ -2,6 +2,7 @@ package app.plainwright.task.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -73,8 +76,10 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +90,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,17 +102,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.task.R
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
-import app.plainwright.task.model.DayGroup
 import app.plainwright.task.model.Priority
 import app.plainwright.task.model.busyDays
 import app.plainwright.task.model.completedView
 import app.plainwright.task.model.isCompleted
 import app.plainwright.task.model.listView
-import app.plainwright.task.model.today
 import app.plainwright.task.model.todayView
 import app.plainwright.task.model.upcomingView
 import app.plainwright.task.model.weekOf
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -168,7 +176,12 @@ fun HomeScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val res = LocalContext.current.resources
-    val today = today(System.currentTimeMillis())
+    val today = LocalToday.current
+    // The day at the top of Upcoming; + there starts on it. Upcoming opens on today again after leaving it.
+    var upcomingDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    LaunchedEffect(today, view) {
+        if (view != Views.UPCOMING || upcomingDay < today.toEpochDay()) upcomingDay = today.toEpochDay()
+    }
     val listsById = lists.associateBy { it.id }
     val currentListId = Views.listId(view)
     val currentList = currentListId?.let { listsById[it] }
@@ -203,7 +216,9 @@ fun HomeScreen(
         }
     }
 
+    // Back goes from a page under Browse to Browse, and from the other tabs to Today, before it leaves TaskWright.
     BackHandler(enabled = underBrowse) { onView(Views.BROWSE) }
+    BackHandler(enabled = !underBrowse && view != Views.TODAY) { onView(Views.TODAY) }
 
     val all = tasks
     val tv = all?.let { todayView(it, today, includeCompleted = showCompleted) }
@@ -212,6 +227,8 @@ fun HomeScreen(
         view == Views.UPCOMING -> stringResource(R.string.upcoming)
         view == Views.BROWSE -> stringResource(R.string.browse)
         view == Views.COMPLETED -> stringResource(R.string.completed)
+        // A list that was just made can take a moment to arrive; show no name rather than "Inbox".
+        currentList == null && currentListId != TaskList.INBOX_ID -> ""
         else -> listName(currentList)
     }
     val openCount: Int? = when {
@@ -318,9 +335,11 @@ fun HomeScreen(
 
         if (view == Views.UPCOMING) {
             UpcomingPage(
-                groups = upcomingView(all, today, includeCompleted = showCompleted),
-                busy = busyDays(all),
+                tasks = all,
+                showCompleted = showCompleted,
                 today = today,
+                topDay = LocalDate.ofEpochDay(upcomingDay),
+                onTopDay = { upcomingDay = it.toEpochDay() },
                 padding = padding,
                 row = { task, overdue -> row(task, showList = true, showDue = overdue, Modifier.animateItem()) },
             )
@@ -406,7 +425,11 @@ fun HomeScreen(
         QuickAddSheet(
             today = today,
             lists = lists,
-            initialDue = if (view == Views.TODAY || view == Views.UPCOMING) today.toEpochDay() else null,
+            initialDue = when (view) {
+                Views.TODAY -> today.toEpochDay()
+                Views.UPCOMING -> maxOf(upcomingDay, today.toEpochDay())
+                else -> null
+            },
             initialListId = currentListId?.takeIf { it in listsById } ?: TaskList.INBOX_ID,
             onAdd = { t, notes, due, priority, listId -> vm.addTask(t, notes, due, priority, listId) },
             onDismiss = { adding = false },
@@ -516,23 +539,36 @@ fun HomeScreen(
 }
 
 /**
- * Upcoming: the month and this week's days at the top (swipe for other weeks, tap a day to jump to it), then every
- * day in order, empty days shown faintly.
+ * Upcoming: the month and a week of days at the top, then every day in order, empty days shown faintly.
+ * The strip follows the list: it shows the week of the day at the top as you scroll. Tap a day, swipe the strip,
+ * use the arrows or pick a day from the calendar to move the list there; the list grows to reach any day.
  */
 @Composable
 private fun UpcomingPage(
-    groups: List<DayGroup>,
-    busy: Set<LocalDate>,
+    tasks: List<Task>,
+    showCompleted: Boolean,
     today: LocalDate,
+    topDay: LocalDate,
+    onTopDay: (LocalDate) -> Unit,
     padding: PaddingValues,
     row: @Composable LazyItemScope.(Task, Boolean) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    var anchor by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     var calendar by rememberSaveable { mutableStateOf(false) }
+    // A day the list is moving to; while it moves, the strip doesn't follow the days scrolling past.
+    var jumpTarget by remember { mutableStateOf<LocalDate?>(null) }
+    var jumping by remember { mutableStateOf(false) }
+    val firstDay = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
 
-    // Where each day's heading sits in the list, for jumping to it: the strip is item 0.
+    // Show three weeks past the week at the top, so any day can be scrolled to the top and the list keeps going.
+    val reach = maxOf(topDay, jumpTarget ?: topDay)
+    val minDays = (weekOf(reach, firstDay).last().toEpochDay() - today.toEpochDay() + 22).toInt().coerceAtLeast(14)
+    val groups = remember(tasks, today, showCompleted, minDays) {
+        upcomingView(tasks, today, minDays = minDays, includeCompleted = showCompleted)
+    }
+    val busy = remember(tasks) { busyDays(tasks) }
+
+    // Where each day's heading sits in the list, for jumping to it: item 0 is a spacer at the top.
     val headingIndex = remember(groups) {
         val map = HashMap<LocalDate?, Int>()
         var index = 1
@@ -542,23 +578,55 @@ private fun UpcomingPage(
         }
         map
     }
+    // The day each item belongs to; late tasks count as today.
+    val dayAt = remember(groups, today) {
+        val days = ArrayList<LocalDate>()
+        days.add(today)
+        groups.forEach { g -> repeat(1 + g.tasks.size) { days.add(g.date ?: today) } }
+        days
+    }
 
     fun jumpTo(day: LocalDate) {
-        anchor = day.toEpochDay()
-        val index = if (!day.isAfter(today)) {
-            headingIndex[null] ?: headingIndex[today]
-        } else {
-            headingIndex[day]
-        } ?: return
-        scope.launch { listState.animateScrollToItem(index) }
+        val target = if (day.isBefore(today)) today else day
+        onTopDay(target)
+        jumpTarget = target
+    }
+
+    LaunchedEffect(jumpTarget, headingIndex) {
+        val target = jumpTarget ?: return@LaunchedEffect
+        // Today's late tasks sit above it, so going back to today shows them too.
+        val index = (if (target == today) headingIndex[null] ?: headingIndex[today] else headingIndex[target])
+            ?: return@LaunchedEffect
+        jumping = true
+        try {
+            listState.animateScrollToItem(index)
+        } finally {
+            jumping = false
+        }
+        jumpTarget = null
+    }
+
+    val currentDayAt by rememberUpdatedState(dayAt)
+    val currentOnTopDay by rememberUpdatedState(onTopDay)
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex }.collect { index ->
+            if (!jumping && jumpTarget == null) {
+                currentDayAt.getOrNull(index)?.let(currentOnTopDay)
+            }
+        }
     }
 
     Column(Modifier.fillMaxSize().padding(padding)) {
         WeekStrip(
-            anchor = LocalDate.ofEpochDay(anchor),
+            shown = topDay,
             today = today,
+            firstDay = firstDay,
             busy = busy,
-            onWeek = { anchor = LocalDate.ofEpochDay(anchor).plusWeeks(it.toLong()).toEpochDay() },
+            onWeek = { weeks ->
+                // The first day of that week, or today when it's this week.
+                val start = weekOf(topDay.plusWeeks(weeks.toLong()), firstDay).first()
+                jumpTo(if (start.isAfter(today)) start else today)
+            },
             onDay = ::jumpTo,
             onMonth = { calendar = true },
         )
@@ -593,7 +661,7 @@ private fun UpcomingPage(
 
     if (calendar) {
         CalendarDialog(
-            initial = anchor,
+            initial = topDay.toEpochDay(),
             onPick = { calendar = false; jumpTo(LocalDate.ofEpochDay(it)) },
             onDismiss = { calendar = false },
         )
@@ -602,15 +670,19 @@ private fun UpcomingPage(
 
 @Composable
 private fun WeekStrip(
-    anchor: LocalDate,
+    shown: LocalDate,
     today: LocalDate,
+    firstDay: DayOfWeek,
     busy: Set<LocalDate>,
     onWeek: (Int) -> Unit,
     onDay: (LocalDate) -> Unit,
     onMonth: () -> Unit,
 ) {
-    val firstDay = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
-    val days = weekOf(anchor, firstDay)
+    val days = weekOf(shown, firstDay)
+    // Upcoming has no days before today, so there's no going back past this week.
+    val canGoBack = days.first().isAfter(today)
+    val swipeBack by rememberUpdatedState(canGoBack)
+    val swipeTo by rememberUpdatedState(onWeek)
     var drag by remember { mutableFloatStateOf(0f) }
     Column(
         Modifier
@@ -619,7 +691,7 @@ private fun WeekStrip(
                 detectHorizontalDragGestures(
                     onDragStart = { drag = 0f },
                     onDragEnd = {
-                        if (drag < -80f) onWeek(1) else if (drag > 80f) onWeek(-1)
+                        if (drag < -80f) swipeTo(1) else if (drag > 80f && swipeBack) swipeTo(-1)
                         drag = 0f
                     },
                     onHorizontalDrag = { _, amount -> drag += amount },
@@ -628,17 +700,19 @@ private fun WeekStrip(
             .padding(horizontal = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onMonth) {
+            TextButton(onClick = onMonth, modifier = Modifier.weight(1f, fill = false)) {
                 Text(
-                    days.first().format(DateTimeFormatter.ofPattern("MMMM yyyy")),
+                    shown.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
             }
             Box(Modifier.weight(1f))
-            IconButton(onClick = { onWeek(-1) }) {
+            IconButton(onClick = { onWeek(-1) }, enabled = canGoBack) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_week))
             }
             IconButton(onClick = { onWeek(1) }) {
@@ -648,17 +722,26 @@ private fun WeekStrip(
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             days.forEach { day ->
                 val isToday = day == today
+                val isShown = day == shown
+                val ringed = isShown && !isToday
                 val past = day.isBefore(today)
+                val hasTasks = day in busy && !past
+                val label = fullDate(day, today).let { if (hasTasks) stringResource(R.string.day_has_tasks, it) else it }
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .clip(MaterialTheme.shapes.medium)
-                        .clickable(role = Role.Button, onClickLabel = fullDate(day, today)) { onDay(day) }
+                        .semantics {
+                            contentDescription = label
+                            selected = isShown
+                        }
+                        .clickable(role = Role.Button) { onDay(day) }
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                        modifier = Modifier.clearAndSetSemantics {},
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -667,13 +750,15 @@ private fun WeekStrip(
                             .padding(top = 4.dp)
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent),
+                            .background(if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .then(if (ringed) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
+                            .clearAndSetSemantics {},
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             day.dayOfMonth.toString(),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (isToday || ringed) FontWeight.Bold else FontWeight.Normal,
                             textAlign = TextAlign.Center,
                             color = when {
                                 isToday -> MaterialTheme.colorScheme.onPrimary
@@ -683,7 +768,7 @@ private fun WeekStrip(
                         )
                     }
                     Box(Modifier.padding(top = 3.dp).size(4.dp).clip(CircleShape).background(
-                        if (day in busy && !past) MaterialTheme.colorScheme.onSurfaceVariant else Color.Transparent,
+                        if (hasTasks) MaterialTheme.colorScheme.onSurfaceVariant else Color.Transparent,
                     ))
                 }
             }
@@ -808,19 +893,20 @@ private fun TaskActionsSheet(
                 modifier = Modifier.clickable(onClick = onSchedule),
             )
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).selectableGroup(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 Priority.entries.reversed().forEach { p ->
                     val selected = p.value == task.priority
-                    IconButton(onClick = { onPriority(p.value) }) {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape)
-                                .background(if (selected) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Filled.Flag, contentDescription = priorityName(p.value), tint = priorityColor(p.value))
-                        }
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent)
+                            .selectable(selected = selected, role = Role.RadioButton) { onPriority(p.value) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Flag, contentDescription = priorityName(p.value), tint = priorityColor(p.value))
                     }
                 }
             }

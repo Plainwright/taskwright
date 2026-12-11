@@ -55,6 +55,25 @@ class DatesTest {
     }
 
     @Test
+    fun theWeekendChoiceIsNextWeekendOnAWeekend() {
+        assertEquals(false, QuickDates.isWeekend(today)) // Thursday
+        assertEquals(false, QuickDates.isWeekend(LocalDate.parse("2026-12-11"))) // Friday
+        assertEquals(true, QuickDates.isWeekend(LocalDate.parse("2026-12-12"))) // Saturday
+        assertEquals(true, QuickDates.isWeekend(LocalDate.parse("2026-12-13"))) // Sunday
+        assertEquals(false, QuickDates.isWeekend(LocalDate.parse("2026-12-14"))) // Monday
+    }
+
+    @Test
+    fun todayMovesOnAtMidnightWhereThePhoneIs() {
+        val lateEvening = LocalDate.parse("2026-12-10").atTime(23, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
+        assertEquals(30L * 60 * 1000, millisUntilTomorrow(lateEvening, ZoneOffset.UTC))
+        // Two hours ahead of UTC it's already 01:30 on the 11th, so the next day starts in 22 and a half hours.
+        assertEquals(22L * 60 * 60 * 1000 + 30L * 60 * 1000, millisUntilTomorrow(lateEvening, ZoneOffset.ofHours(2)))
+        val midnight = LocalDate.parse("2026-12-11").atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+        assertEquals(24L * 60 * 60 * 1000, millisUntilTomorrow(midnight, ZoneOffset.UTC))
+    }
+
+    @Test
     fun dueColoursFollowHowSoon() {
         assertEquals(DueTone.OVERDUE, dueTone(day("2026-12-09"), today))
         assertEquals(DueTone.TODAY, dueTone(day("2026-12-10"), today))

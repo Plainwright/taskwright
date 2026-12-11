@@ -2,6 +2,7 @@ package app.plainwright.task.model
 
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
+import java.text.Collator
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -32,14 +33,21 @@ fun sortTasks(tasks: List<Task>, sort: TaskSort): List<Task> = tasks.sortedWith(
         TaskSort.PRIORITY -> byPriority.then(byDue).then(byCreated)
         TaskSort.CREATED -> byCreated
         TaskSort.TITLE -> compareBy<Task> { it.title.isBlank() }
-            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title.trim() }
+            .thenBy(nameOrder()) { it.title.trim() }
             .then(byCreated)
     },
 )
 
+/** Alphabetical order the way people read it: case doesn't matter and É sits with E, not after Z. */
+private fun nameOrder(): Comparator<Any?> = Collator.getInstance().apply { strength = Collator.SECONDARY }
+
+/** Done on the day [today], where the phone is. */
+private fun Task.doneOn(today: LocalDate, zone: ZoneId): Boolean = completedAt?.let { dayOf(it, zone) == today } == true
+
 /**
  * What Today shows: open tasks that are late, then open tasks due today, most important first,
- * and, when [includeCompleted], today's tasks already done, most recently done first.
+ * and, when [includeCompleted], the tasks already done: those due today, and late ones ticked off today,
+ * most recently done first.
  */
 data class TodayView(val overdue: List<Task>, val today: List<Task>, val completed: List<Task> = emptyList()) {
     val isEmpty: Boolean get() = overdue.isEmpty() && today.isEmpty()
@@ -47,14 +55,20 @@ data class TodayView(val overdue: List<Task>, val today: List<Task>, val complet
     val openCount: Int get() = overdue.size + today.size
 }
 
-fun todayView(tasks: List<Task>, today: LocalDate, includeCompleted: Boolean = false): TodayView {
+fun todayView(
+    tasks: List<Task>,
+    today: LocalDate,
+    includeCompleted: Boolean = false,
+    zone: ZoneId = ZoneId.systemDefault(),
+): TodayView {
     val open = tasks.filter { !it.isCompleted && it.due != null }
     val t = today.toEpochDay()
     return TodayView(
         overdue = open.filter { it.due!! < t }.sortedWith(byDue.then(byPriority).then(byCreated)),
         today = open.filter { it.due == t }.sortedWith(byPriority.then(byCreated)),
         completed = if (includeCompleted) {
-            tasks.filter { it.isCompleted && it.due == t }.sortedByDescending { it.completedAt }
+            tasks.filter { it.isCompleted && it.due != null && (it.due == t || (it.due < t && it.doneOn(today, zone))) }
+                .sortedByDescending { it.completedAt }
         } else {
             emptyList()
         },
@@ -69,13 +83,21 @@ data class DayGroup(val date: LocalDate?, val tasks: List<Task>) {
 /**
  * Upcoming: late tasks first, then every day from today on, in order, empty days included, for at least
  * [minDays] days and up to the last day that has a task. Open tasks come first in each day, most important first;
- * with [includeCompleted], the day's done tasks follow them.
+ * with [includeCompleted], the day's done tasks follow them, and today also lists late tasks ticked off today.
  */
-fun upcomingView(tasks: List<Task>, today: LocalDate, minDays: Int = 14, includeCompleted: Boolean = false): List<DayGroup> {
+fun upcomingView(
+    tasks: List<Task>,
+    today: LocalDate,
+    minDays: Int = 14,
+    includeCompleted: Boolean = false,
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<DayGroup> {
     val t = today.toEpochDay()
     val dated = tasks.filter { it.due != null && (includeCompleted || !it.isCompleted) }
     val overdue = dated.filter { !it.isCompleted && it.due!! < t }.sortedWith(byDue.then(byPriority).then(byCreated))
-    val byDay = dated.filter { it.due!! >= t }.groupBy { it.due!! }
+    // A late task ticked off today is shown under today, as it is in Today.
+    val byDay = dated.filter { it.due!! >= t || (it.isCompleted && it.doneOn(today, zone)) }
+        .groupBy { maxOf(it.due!!, t) }
     val last = maxOf(t + minDays - 1, byDay.keys.maxOrNull() ?: t)
     val days = (t..last).map { day ->
         val group = byDay[day].orEmpty()

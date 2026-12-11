@@ -28,7 +28,7 @@ The screenshots are not kept in this repository.
 | The round circle takes the priority colour; tap it to complete, with **Undo** at the bottom | both | Same. | 0.0.2 |
 | Tasks sit on soft cards. Under the title: the date (green for today, orange for tomorrow, purple for later this week, red when late), sub-task progress such as 0/2, and on the right the list it belongs to | Todoist | Same arrangement and colours. | 0.0.3 |
 | **Today**: a heading with the full date ("Thursday, Dec 10"); late tasks above it under **Overdue**, with a way to move them all at once | Todoist | Same, with **Reschedule** next to Overdue. | 0.0.3 |
-| **Upcoming**: the month and a strip of this week's days at the top, today circled, a dot under days that have tasks; tap a day to jump to it. Below, every day in order, "Friday, Dec 11 · Tomorrow", with empty days shown faintly | Todoist | Same strip and list. Swipe the strip for other weeks; tap the month for a calendar. | 0.0.3 |
+| **Upcoming**: the month and a strip of this week's days at the top, today circled, a dot under days that have tasks; tap a day to jump to it. Below, every day in order, "Friday, Dec 11 · Tomorrow", with empty days shown faintly | Todoist | Same strip and list. The strip follows the list as you scroll; swipe it for other weeks, tap the month for a calendar. | 0.0.3 (follows the list since 0.0.4) |
 | **Inbox** is where tasks land when you don't pick a list; empty, it explains that | both | Same, in our own words. | 0.0.2 |
 | **Browse** holds Search, your lists (with a + to add one and a coloured # in front of each), and the rest | Todoist | Search, My lists, Completed, Trash, About. | 0.0.3 |
 | **Search** is its own page from Browse: a search box at the top and quick links back to Inbox, Today and Upcoming | Todoist | Same; it finds tasks and lists as you type. | 0.0.3 |
@@ -66,4 +66,6 @@ These are familiar and free in those apps, and planned for later TaskWright vers
   task details with sub-tasks, swipe and long-press actions, sort, search, Trash. No permissions.
 - **0.0.3:** checked against real screenshots: bottom bar, Display sheet, Upcoming week strip, task sheet,
   Priority 1 to 4, the date sheet with a calendar, Browse and Search pages. No permissions.
+- **0.0.4:** fixes from daily use: dates move on at midnight, Back goes to Today before leaving, the Upcoming strip
+  follows the list, firmer swipes, and clearer screen-reader labels. No permissions.
 - **Later:** see "Not yet" above, plus a backup file and import from Todoist and TickTick exports.

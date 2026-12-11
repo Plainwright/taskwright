@@ -12,6 +12,12 @@ fun today(now: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant
 /** The day [millis] falls on, where the phone is. */
 fun dayOf(millis: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
 
+/** How long from [now] until the next day starts where the phone is, so "today" can move on at midnight. */
+fun millisUntilTomorrow(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+    val tomorrow = today(now, zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    return (tomorrow - now).coerceAtLeast(1)
+}
+
 /** Where a due date stands, seen from [today]. */
 enum class DueState { NONE, OVERDUE, TODAY, TOMORROW, LATER }
 
@@ -66,8 +72,10 @@ fun dueLabel(date: LocalDate, today: LocalDate): DueLabel = when {
 object QuickDates {
     fun today(today: LocalDate): LocalDate = today
     fun tomorrow(today: LocalDate): LocalDate = today.plusDays(1)
-    /** The coming Saturday; on a weekend, the Saturday after. */
+    /** The coming Saturday; on a weekend, the Saturday after, which is why it's then called "Next weekend". */
     fun thisWeekend(today: LocalDate): LocalDate = today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY))
+    /** True on Saturday and Sunday, when the weekend choice means next weekend rather than this one. */
+    fun isWeekend(today: LocalDate): Boolean = today.dayOfWeek == DayOfWeek.SATURDAY || today.dayOfWeek == DayOfWeek.SUNDAY
     /** The Monday after [today]: the start of next week. */
     fun nextWeek(today: LocalDate): LocalDate = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
 }
