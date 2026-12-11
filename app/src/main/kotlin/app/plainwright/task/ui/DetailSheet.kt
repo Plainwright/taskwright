@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -51,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,12 +69,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
+import app.plainwright.task.model.Subtask
 import app.plainwright.task.model.dueLabel
 import java.time.LocalDate
 
 /**
- * One task, in a sheet that slides up over the list: the list it's in at the top (tap to move it), the title with its
- * circle, the description, the date, the priority and the sub-tasks. Everything saves as you type.
+ * One task, in a sheet that slides up over the list: the list it's in at the top (tap to move it) with Share and
+ * Delete behind ⋮, the title with its circle, the description, the date, the priority and the sub-tasks.
+ * Everything saves as you type.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +108,7 @@ fun DetailSheet(
     var listMenu by remember { mutableStateOf(false) }
     var dateSheet by rememberSaveable { mutableStateOf(false) }
     val today = LocalToday.current
+    val context = LocalContext.current
 
     ModalBottomSheet(onDismissRequest = { close() }) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
@@ -149,6 +154,17 @@ fun DetailSheet(
                         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.share)) },
+                            leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                            onClick = {
+                                menu = false
+                                shareTask(
+                                    context, today, s.title, s.notes, s.due, s.priority,
+                                    s.subtasks.map { Subtask(it.text, it.done) }, s.completedAt != null,
+                                )
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.delete_task), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },

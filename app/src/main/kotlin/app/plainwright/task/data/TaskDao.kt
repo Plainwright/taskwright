@@ -14,6 +14,14 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
     fun observeTrash(): Flow<List<Task>>
 
+    /** Every task now, for home-screen widgets. Blocks: call it off the main thread. */
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL")
+    fun tasksNow(): List<Task>
+
+    /** Every list now, for home-screen widgets. Blocks: call it off the main thread. */
+    @Query("SELECT * FROM lists ORDER BY createdAt")
+    fun listsNow(): List<TaskList>
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun get(id: String): Task?
 

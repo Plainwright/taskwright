@@ -1,14 +1,17 @@
 package app.plainwright.task.ui
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -105,10 +111,13 @@ private val shortDate = DateTimeFormatter.ofPattern("MMM d")
 private val longDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
 @Composable
-fun dueText(label: DueLabel): String = when (label) {
-    DueLabel.Today -> stringResource(R.string.today)
-    DueLabel.Tomorrow -> stringResource(R.string.tomorrow)
-    DueLabel.Yesterday -> stringResource(R.string.yesterday)
+fun dueText(label: DueLabel): String = dueText(LocalResources.current, label)
+
+/** How a date is named on a task: Today, Tomorrow, a weekday, or the date. Also for widgets and shared text. */
+fun dueText(res: Resources, label: DueLabel): String = when (label) {
+    DueLabel.Today -> res.getString(R.string.today)
+    DueLabel.Tomorrow -> res.getString(R.string.tomorrow)
+    DueLabel.Yesterday -> res.getString(R.string.yesterday)
     is DueLabel.Weekday -> label.date.format(weekday)
     is DueLabel.ThisYear -> label.date.format(shortDate)
     is DueLabel.OtherYear -> label.date.format(longDate)
@@ -120,6 +129,36 @@ fun headingDate(date: LocalDate): String = date.format(DateTimeFormatter.ofPatte
 /** A full date for day headings, such as "Thursday, Dec 10", or with the year when it isn't this year. */
 fun fullDate(date: LocalDate, today: LocalDate): String =
     date.format(DateTimeFormatter.ofPattern(if (date.year == today.year) "EEEE, MMM d" else "EEEE, MMM d, yyyy"))
+
+/**
+ * The Today mark: a small calendar page with today's date on it, as in the bottom bar people know.
+ * Drawn at a fixed size, so the number fits whatever the font size.
+ */
+@Composable
+fun TodayIcon(day: Int, selected: Boolean, color: Color = LocalContentColor.current) {
+    val shape = RoundedCornerShape(5.dp)
+    val number = with(LocalDensity.current) { 10.dp.toSp() }
+    Column(
+        Modifier
+            .size(width = 21.dp, height = 21.dp)
+            .clip(shape)
+            .then(if (selected) Modifier.background(color) else Modifier.border(1.75.dp, color, shape)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().height(5.dp).background(color))
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Text(
+                day.toString(),
+                fontSize = number,
+                lineHeight = number,
+                fontWeight = FontWeight.Bold,
+                // On the filled mark the number is cut out of it, in the bottom bar's highlight colour behind it.
+                color = if (selected) MaterialTheme.colorScheme.secondaryContainer else color,
+                maxLines = 1,
+            )
+        }
+    }
+}
 
 /**
  * The round tick: an empty ring in the priority colour, or filled with a tick when done.

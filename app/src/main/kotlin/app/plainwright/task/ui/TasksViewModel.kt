@@ -9,6 +9,8 @@ import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.TaskSort
 import app.plainwright.task.model.Trash
+import app.plainwright.task.widget.Widgets
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +52,8 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
     fun setSort(value: TaskSort) {
         _sort.value = value
         settings.sort = value
+        // List widgets follow the same order.
+        tw.scope.launch(Dispatchers.IO) { Widgets.refreshAll(tw) }
     }
 
     fun setShowCompleted(value: Boolean) {
@@ -61,7 +65,8 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
         _query.value = value
     }
 
-    fun addTask(title: String, notes: String, due: Long?, priority: Int, listId: String) = launch {
+    /** Adds a task. It's saved even if the screen closes straight away, as quick add over another app does. */
+    fun addTask(title: String, notes: String, due: Long?, priority: Int, listId: String) = tw.scope.launch {
         val now = System.currentTimeMillis()
         dao.upsert(
             Task(

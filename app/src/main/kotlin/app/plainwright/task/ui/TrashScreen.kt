@@ -28,7 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -47,7 +47,7 @@ fun TrashScreen(vm: TasksViewModel, onBack: () -> Unit) {
     val trash by vm.trash.collectAsStateWithLifecycle()
     var askEmpty by rememberSaveable { mutableStateOf(false) }
     var chosenId by rememberSaveable { mutableStateOf<String?>(null) }
-    val res = LocalContext.current.resources
+    val res = LocalResources.current
 
     Scaffold(
         topBar = {

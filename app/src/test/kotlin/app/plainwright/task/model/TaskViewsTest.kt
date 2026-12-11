@@ -258,4 +258,26 @@ class TaskViewsTest {
     fun prioritiesAreNumberedOneToFourWithOneMostImportant() {
         assertEquals(listOf(1, 2, 3, 4), listOf(Priority.HIGH, Priority.MEDIUM, Priority.LOW, Priority.NONE).map { it.level })
     }
+
+    @Test
+    fun aTodayWidgetListsLateThenTodaysOpenTasks() {
+        val tasks = listOf(
+            task("today", due = "2026-12-10", created = 2),
+            task("late", due = "2026-12-08", created = 1),
+            task("done", due = "2026-12-10", completedAt = 5),
+            task("tomorrow", due = "2026-12-11"),
+        )
+        assertEquals(listOf("late", "today"), widgetTasks(tasks, null, today, TaskSort.DUE).ids())
+    }
+
+    @Test
+    fun aListWidgetListsThatListsOpenTasksInTheChosenOrder() {
+        val tasks = listOf(
+            task("b", title = "Bread", listId = "shop", created = 1),
+            task("a", title = "apples", listId = "shop", created = 2),
+            task("done", title = "Cheese", listId = "shop", completedAt = 3),
+            task("other", title = "Avocado", listId = "work"),
+        )
+        assertEquals(listOf("a", "b"), widgetTasks(tasks, "shop", today, TaskSort.TITLE).ids())
+    }
 }

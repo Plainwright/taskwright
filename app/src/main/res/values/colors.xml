@@ -3,4 +3,13 @@
     <color name="task_indigo">#4F46E5</color>
     <color name="paper">#F2EEE6</color>
     <color name="night">#1B1915</color>
+
+    <!-- Home-screen widgets, in the app's paper and card colours; values-night has the dark ones. -->
+    <color name="widget_surface">#F2EEE6</color>
+    <color name="widget_row">#FBF9F4</color>
+    <color name="widget_text">#15130F</color>
+    <color name="widget_muted">@color/widget_muted_light</color>
+    <!-- Both greys, so a widget row can follow the phone's dark mode on its own (Android 12 and later). -->
+    <color name="widget_muted_light">#6B655B</color>
+    <color name="widget_muted_dark">#A39C90</color>
 </resources>

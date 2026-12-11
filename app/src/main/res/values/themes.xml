@@ -4,4 +4,11 @@
     <style name="Theme.TaskWright" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/paper</item>
     </style>
+
+    <!-- Quick add over the home screen or another app: a see-through window, so only the sheet shows. -->
+    <style name="Theme.TaskWright.Floating">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>

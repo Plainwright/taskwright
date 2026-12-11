@@ -1,5 +1,6 @@
 package app.plainwright.task.ui
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
@@ -87,6 +89,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -103,6 +106,7 @@ import app.plainwright.task.R
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Priority
+import app.plainwright.task.model.Subtasks
 import app.plainwright.task.model.busyDays
 import app.plainwright.task.model.completedView
 import app.plainwright.task.model.isCompleted
@@ -118,18 +122,26 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 
-/** Which page the home screen shows: "today", "upcoming", "browse", "completed" or "list:<id>" (Inbox is a list). */
+/**
+ * Which page the home screen shows: "today", "upcoming", "browse", "search", "completed" or "list:<id>"
+ * (Inbox is a list).
+ */
 object Views {
     const val TODAY = "today"
     const val UPCOMING = "upcoming"
     const val BROWSE = "browse"
+    const val SEARCH = "search"
     const val COMPLETED = "completed"
     val INBOX = list(TaskList.INBOX_ID)
     fun list(id: String) = "list:$id"
     fun listId(view: String): String? = if (view.startsWith("list:")) view.removePrefix("list:") else null
 
     /** Pages opened from Browse: they show a back arrow and keep Browse lit in the bottom bar. */
-    fun isUnderBrowse(view: String): Boolean = view == COMPLETED || (listId(view) != null && view != INBOX)
+    fun isUnderBrowse(view: String): Boolean =
+        view == COMPLETED || view == SEARCH || (listId(view) != null && view != INBOX)
+
+    /** Pages that can be shared as a checklist from their ⋮ menu. */
+    fun canShare(view: String): Boolean = view == TODAY || view == UPCOMING || listId(view) != null
 }
 
 /** Something the home screen announces once, with a way to take it back. */
@@ -152,7 +164,6 @@ fun HomeScreen(
     view: String,
     onView: (String) -> Unit,
     onOpenTask: (String) -> Unit,
-    onSearch: () -> Unit,
     onTrash: () -> Unit,
     onAbout: () -> Unit,
     message: HomeMessage?,
@@ -162,6 +173,7 @@ fun HomeScreen(
     val lists by vm.lists.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
     val showCompleted by vm.showCompleted.collectAsStateWithLifecycle()
+    val query by vm.query.collectAsStateWithLifecycle()
 
     var adding by rememberSaveable { mutableStateOf(false) }
     var display by rememberSaveable { mutableStateOf(false) }
@@ -175,7 +187,8 @@ fun HomeScreen(
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val res = LocalContext.current.resources
+    val res = LocalResources.current
+    val context = LocalContext.current
     val today = LocalToday.current
     // The day at the top of Upcoming; + there starts on it. Upcoming opens on today again after leaving it.
     var upcomingDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
@@ -186,6 +199,8 @@ fun HomeScreen(
     val currentListId = Views.listId(view)
     val currentList = currentListId?.let { listsById[it] }
     val underBrowse = Views.isUnderBrowse(view)
+    // Search starts empty each time it's opened.
+    LaunchedEffect(view) { if (view != Views.SEARCH) vm.setQuery("") }
 
     fun announce(text: String, undo: () -> Unit) {
         scope.launch {
@@ -220,12 +235,14 @@ fun HomeScreen(
     BackHandler(enabled = underBrowse) { onView(Views.BROWSE) }
     BackHandler(enabled = !underBrowse && view != Views.TODAY) { onView(Views.TODAY) }
 
+    val inboxName = stringResource(R.string.inbox)
     val all = tasks
     val tv = all?.let { todayView(it, today, includeCompleted = showCompleted) }
     val title = when {
         view == Views.TODAY -> stringResource(R.string.today)
         view == Views.UPCOMING -> stringResource(R.string.upcoming)
         view == Views.BROWSE -> stringResource(R.string.browse)
+        view == Views.SEARCH -> stringResource(R.string.search)
         view == Views.COMPLETED -> stringResource(R.string.completed)
         // A list that was just made can take a moment to arrive; show no name rather than "Inbox".
         currentList == null && currentListId != TaskList.INBOX_ID -> ""
@@ -261,27 +278,37 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    if (view != Views.BROWSE && view != Views.COMPLETED) {
+                    if (view != Views.BROWSE && view != Views.COMPLETED && view != Views.SEARCH) {
                         IconButton(onClick = { display = true }) {
                             Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.display))
                         }
                     }
-                    if (currentList != null && !currentList.isInbox) {
+                    if (Views.canShare(view)) {
                         Box {
                             IconButton(onClick = { moreMenu = true }) {
                                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
                             }
                             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.edit_list)) },
-                                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                                    onClick = { editList = true; moreMenu = false },
+                                    text = { Text(stringResource(R.string.share)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                    onClick = {
+                                        moreMenu = false
+                                        all?.let { sharePage(context, view, title, it, today, sort) }
+                                    },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.delete_list), color = MaterialTheme.colorScheme.error) },
-                                    leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                                    onClick = { askDeleteList = true; moreMenu = false },
-                                )
+                                if (currentList != null && !currentList.isInbox) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.edit_list)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                                        onClick = { editList = true; moreMenu = false },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.delete_list), color = MaterialTheme.colorScheme.error) },
+                                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                        onClick = { askDeleteList = true; moreMenu = false },
+                                    )
+                                }
                             }
                         }
                     }
@@ -295,7 +322,11 @@ fun HomeScreen(
                     NavigationBarItem(
                         selected = selected,
                         onClick = { onView(tab.view) },
-                        icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
+                        icon = {
+                            // Today's tab shows today's date, as people know it.
+                            if (tab.view == Views.TODAY) TodayIcon(today.dayOfMonth, selected)
+                            else Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null)
+                        },
                         label = { Text(stringResource(tab.label)) },
                     )
                 }
@@ -352,10 +383,20 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             when {
+                view == Views.SEARCH -> searchPage(
+                    query = query,
+                    onQuery = vm::setQuery,
+                    tasks = all,
+                    lists = lists,
+                    inboxName = inboxName,
+                    today = today,
+                    onView = onView,
+                    row = { task -> row(task, showList = true, showDue = true, Modifier.animateItem()) },
+                )
                 view == Views.BROWSE -> browse(
                     lists = lists,
                     openCounts = all.filter { !it.isCompleted }.groupingBy { it.listId }.eachCount(),
-                    onSearch = onSearch,
+                    onSearch = { onView(Views.SEARCH) },
                     onNewList = { newList = true },
                     onList = { onView(Views.list(it)) },
                     onCompleted = { onView(Views.COMPLETED) },
@@ -485,6 +526,13 @@ fun HomeScreen(
             onSchedule = { actionsFor = null; scheduleFor = acting.id },
             onPriority = { vm.setPriority(setOf(acting.id), it); actionsFor = null },
             onList = { vm.setList(setOf(acting.id), it); actionsFor = null },
+            onShare = {
+                actionsFor = null
+                shareTask(
+                    context, today, acting.title, acting.notes, acting.due, acting.priority,
+                    Subtasks.parse(acting.subtasks), acting.isCompleted,
+                )
+            },
             onTrash = { actionsFor = null; trash(setOf(acting.id)) },
         )
     }
@@ -831,7 +879,7 @@ private fun LazyListScope.browse(
 }
 
 @Composable
-private fun BrowseRow(icon: @Composable () -> Unit, label: String, count: Int? = null, onClick: () -> Unit) {
+internal fun BrowseRow(icon: @Composable () -> Unit, label: String, count: Int? = null, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { icon() }
@@ -845,17 +893,19 @@ private fun BrowseRow(icon: @Composable () -> Unit, label: String, count: Int? =
 
 /** "Thursday, Dec 10 · Today", "Friday, Dec 11 · Tomorrow", "Saturday, Dec 12". */
 @Composable
-fun dayHeading(date: LocalDate, today: LocalDate): String {
+fun dayHeading(date: LocalDate, today: LocalDate): String = dayHeading(LocalResources.current, date, today)
+
+fun dayHeading(res: Resources, date: LocalDate, today: LocalDate): String {
     val full = fullDate(date, today)
     return when (date) {
-        today -> full + " · " + stringResource(R.string.today)
-        today.plusDays(1) -> full + " · " + stringResource(R.string.tomorrow)
-        today.minusDays(1) -> full + " · " + stringResource(R.string.yesterday)
+        today -> full + " · " + res.getString(R.string.today)
+        today.plusDays(1) -> full + " · " + res.getString(R.string.tomorrow)
+        today.minusDays(1) -> full + " · " + res.getString(R.string.yesterday)
         else -> full
     }
 }
 
-/** What a long-press offers: complete, date, priority, list, and last, in red, delete. */
+/** What a long-press offers: complete, date, priority, list, share, and last, in red, delete. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskActionsSheet(
@@ -866,6 +916,7 @@ private fun TaskActionsSheet(
     onSchedule: () -> Unit,
     onPriority: (Int) -> Unit,
     onList: (String) -> Unit,
+    onShare: () -> Unit,
     onTrash: () -> Unit,
 ) {
     var listMenu by remember { mutableStateOf(false) }
@@ -922,6 +973,12 @@ private fun TaskActionsSheet(
                     ListMenuItems(lists = lists, current = task.listId, onPick = { listMenu = false; onList(it) })
                 }
             }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.share)) },
+                leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                colors = clear,
+                modifier = Modifier.clickable(onClick = onShare),
+            )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.delete_task), color = MaterialTheme.colorScheme.error) },
                 leadingContent = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },

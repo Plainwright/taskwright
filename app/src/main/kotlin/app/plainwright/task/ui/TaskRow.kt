@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
@@ -46,8 +45,8 @@ import java.time.LocalDate
 
 /**
  * One task on its card. Swipe right to complete it, swipe left to pick a new date, long-press for the other actions.
- * Under the title: the date in its colour, sub-task progress, a mark when there's a description, and on the right
- * the list it belongs to, when [showList] (Today, Upcoming, search).
+ * Under the title: the start of the description in grey, then the date in its colour, sub-task progress, and on the
+ * right the list it belongs to, when [showList] (Today, Upcoming, search).
  */
 @Composable
 fun TaskRow(
@@ -130,10 +129,22 @@ private fun RowContent(
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
+            // The description's first words, on one line, so you can tell similar tasks apart without opening them.
+            val preview = task.notes.trim().replace(lineBreaks, " ")
+            if (preview.isNotEmpty()) {
+                Text(
+                    text = preview,
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             val (doneSubs, allSubs) = Subtasks.progress(task.subtasks)
             val due = task.due
             val showDueHere = showDue && due != null
-            val hasMeta = showDueHere || allSubs > 0 || task.notes.isNotBlank()
+            val hasMeta = showDueHere || allSubs > 0
             if (hasMeta || showList) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -149,14 +160,6 @@ private fun RowContent(
                             Meta(Icons.Outlined.CalendarMonth, dueText(dueLabel(LocalDate.ofEpochDay(due), today)), c)
                         }
                         if (allSubs > 0) Meta(Icons.Outlined.Checklist, "$doneSubs/$allSubs", muted)
-                        if (task.notes.isNotBlank()) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.Notes,
-                                contentDescription = stringResource(R.string.has_notes),
-                                tint = muted,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
                     }
                     if (showList) ListTag(list, Modifier.widthIn(max = 160.dp))
                 }
@@ -164,6 +167,8 @@ private fun RowContent(
         }
     }
 }
+
+private val lineBreaks = Regex("\\s*\\n\\s*")
 
 /** The list a task belongs to, as on the right of a card: its name and a # in the list's colour. */
 @Composable

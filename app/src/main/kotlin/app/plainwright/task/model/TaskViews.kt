@@ -151,3 +151,10 @@ fun searchLists(lists: List<TaskList>, query: String, inboxName: String): List<T
     return lists.filter { (if (it.isInbox) inboxName else it.name).contains(q, ignoreCase = true) }
         .sortedWith(compareByDescending<TaskList> { it.isInbox }.thenBy { it.createdAt })
 }
+
+/**
+ * What a home-screen widget lists: for Today ([listId] null), late tasks then today's, as Today shows them;
+ * for a list, its open tasks in [sort] order. Done tasks are left out: a widget is for what's still to do.
+ */
+fun widgetTasks(tasks: List<Task>, listId: String?, today: LocalDate, sort: TaskSort): List<Task> =
+    if (listId == null) todayView(tasks, today).let { it.overdue + it.today } else listView(tasks, listId, sort).open

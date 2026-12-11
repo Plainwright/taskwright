@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press TaskWright's icon: add a task over the home screen, or go straight to Today, Upcoming or Search. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutId="add"
+        android:shortcutLongLabel="@string/shortcut_add_long"
+        android:shortcutShortLabel="@string/add_task">
+        <intent
+            android:action="app.plainwright.task.action.ADD"
+            android:targetClass="app.plainwright.task.AddActivity"
+            android:targetPackage="app.plainwright.task" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_today"
+        android:shortcutId="today"
+        android:shortcutShortLabel="@string/today">
+        <intent
+            android:action="app.plainwright.task.action.SHOW"
+            android:targetClass="app.plainwright.task.MainActivity"
+            android:targetPackage="app.plainwright.task">
+            <extra android:name="app.plainwright.task.extra.VIEW" android:value="today" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_upcoming"
+        android:shortcutId="upcoming"
+        android:shortcutShortLabel="@string/upcoming">
+        <intent
+            android:action="app.plainwright.task.action.SHOW"
+            android:targetClass="app.plainwright.task.MainActivity"
+            android:targetPackage="app.plainwright.task">
+            <extra android:name="app.plainwright.task.extra.VIEW" android:value="upcoming" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutId="search"
+        android:shortcutShortLabel="@string/search">
+        <intent
+            android:action="app.plainwright.task.action.SHOW"
+            android:targetClass="app.plainwright.task.MainActivity"
+            android:targetPackage="app.plainwright.task">
+            <extra android:name="app.plainwright.task.extra.VIEW" android:value="search" />
+        </intent>
+    </shortcut>
+</shortcuts>
