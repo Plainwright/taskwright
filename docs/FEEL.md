@@ -4,11 +4,12 @@ TaskWright replaces Todoist and TickTick for people who want a plain to-do list:
 and which matter most. People who switch should feel at home on day one: the buttons sit where their thumbs expect
 them and every action works the way they already know.
 
-This page is written **clean-room**. Version 0.0.3 was checked against a set of screenshots of Todoist on Android
-(December 2026), taken by us as a normal user, plus general use of both apps. It describes behaviour, layout and
-where buttons sit, in our own words. No code, artwork, icons, illustrations or text was copied from them, and nothing
-here may be. TaskWright writes its own code, uses its own icon and colours, and words things in its own voice.
-The screenshots are not kept in this repository.
+This page is written **clean-room**. Versions 0.0.3 and 0.0.5 were checked against a set of screenshots of Todoist on
+Android (December 2026), taken by us as a normal user; for 0.0.5 every screenshot was gone through twice more, and the
+home-screen widget, sharing and app-icon shortcuts come from general use of both apps. This page describes behaviour,
+layout and where buttons sit, in our own words. No code, artwork, icons, illustrations or text was copied from them,
+and nothing here may be. TaskWright writes its own code, draws its own icons, uses its own colours, and words things
+in its own voice. The screenshots are not kept in this repository.
 
 ## What people already know (keep it)
 
@@ -16,26 +17,32 @@ The screenshots are not kept in this repository.
 
 | Habit | Seen in | TaskWright | Since |
 |---|---|---|---|
-| A bottom bar with four places: **Inbox**, **Today**, **Upcoming** and **Browse** (everything else) | Todoist | Same four, same order. | 0.0.3 |
+| A bottom bar with four places: **Inbox**, **Today**, **Upcoming** and **Browse** (everything else); the open one sits on a tinted pill | Todoist | Same four, same order. | 0.0.3 |
+| Today's place in the bottom bar shows **today's date** on a small calendar page, not a generic icon | Todoist | Same idea, our own drawing: the day's number on a little page, filled when Today is open. It turns over at midnight. | 0.0.5 |
 | The page title sits large at the top left; Today shows how many tasks are left under it | Todoist | Same, with the count under the title on Inbox, Today and your lists. | 0.0.3 |
 | A **Display** button in the top bar opens a sheet: show completed tasks on or off, and how to sort; a Done button closes it | Todoist | Same sheet. Sorting is offered on lists; Today and Upcoming keep their own order. | 0.0.3 |
-| A **⋮** button next to it for the rest of the page's actions | Todoist | On your own lists: edit and delete the list. | 0.0.3 |
-| A square-ish **+** button with rounded corners at the bottom right, above the bottom bar, on every page | Todoist | Same place and shape, in TaskWright's indigo. | 0.0.3 (place since 0.0.2) |
-| Quick add is a small sheet over the keyboard: a title line with an example as the hint, a description line, then **Date** and **Priority** buttons, and below them the list on the left and a send button on the right | Todoist | Same layout. In Today the date starts on Today; in a list, the list is already picked. | 0.0.3 |
+| A **⋮** button next to it for the rest of the page's actions, on every page | Todoist | On Inbox, Today, Upcoming and your lists: **Share** the page as a checklist. Your own lists add Edit and Delete. | 0.0.5 (lists since 0.0.3) |
+| A square-ish **+** button with rounded corners at the bottom right, above the bottom bar, on every page, Search included | Todoist | Same place and shape, in TaskWright's indigo. | 0.0.3 (place since 0.0.2) |
+| Quick add is a small sheet over the keyboard: a title line with an example as the hint, then **one row of chips**, the list first and then the date, with a rounded send button at the end of that row | Todoist | Same row: list, Date, Priority, then send. A description line sits under the title. In Today the date starts on Today; in a list, the list is already picked. | 0.0.5 (sheet since 0.0.3) |
 | After adding, the box stays open for the next task | Todoist | Same. | 0.0.2 |
 | Picking a date: quick choices first (Today, Tomorrow, This weekend, Next week, No date), each with the day it means, then a calendar | both | Same sheet everywhere: quick add, swipe, long-press and the task sheet. | 0.0.3 |
 | Four priorities called **Priority 1** (red flag) to **Priority 4** (no colour), Priority 4 being the normal one | Todoist | Same names and colours; chips say P1, P2, P3. | 0.0.3 (colours since 0.0.2) |
 | The round circle takes the priority colour; tap it to complete, with **Undo** at the bottom | both | Same. | 0.0.2 |
-| Tasks sit on soft cards. Under the title: the date (green for today, orange for tomorrow, purple for later this week, red when late), sub-task progress such as 0/2, and on the right the list it belongs to | Todoist | Same arrangement and colours. | 0.0.3 |
+| Tasks sit on soft cards. Under the title: the **start of the description in grey**, on one line; then the date (green for today, orange for tomorrow, purple for later this week, red when late), sub-task progress such as 0/2, and on the right the list it belongs to | Todoist | Same arrangement and colours. | 0.0.5 (description line; the rest since 0.0.3) |
 | **Today**: a heading with the full date ("Thursday, Dec 10"); late tasks above it under **Overdue**, with a way to move them all at once | Todoist | Same, with **Reschedule** next to Overdue. | 0.0.3 |
-| **Upcoming**: the month and a strip of this week's days at the top, today circled, a dot under days that have tasks; tap a day to jump to it. Below, every day in order, "Friday, Dec 11 · Tomorrow", with empty days shown faintly | Todoist | Same strip and list. The strip follows the list as you scroll; swipe it for other weeks, tap the month for a calendar. | 0.0.3 (follows the list since 0.0.4) |
+| **Upcoming**: the month and a strip of this week's days at the top, today in a filled circle, a dot under days that have tasks; tap a day to jump to it. Below, every day in order, "Friday, Dec 11 · Tomorrow", with empty days shown faintly | Todoist | Same strip and list. The strip follows the list as you scroll; swipe it for other weeks, tap the month for a calendar. | 0.0.3 (follows the list since 0.0.4) |
 | **Inbox** is where tasks land when you don't pick a list; empty, it explains that | both | Same, in our own words. | 0.0.2 |
-| **Browse** holds Search, your lists (with a + to add one and a coloured # in front of each), and the rest | Todoist | Search, My lists, Completed, Trash, About. | 0.0.3 |
-| **Search** is its own page from Browse: a search box at the top and quick links back to Inbox, Today and Upcoming | Todoist | Same; it finds tasks and lists as you type. | 0.0.3 |
-| Tapping a task opens it in a sheet that slides up over the list: the list's name at the top (tap to move it), the title with its circle, the date, a priority button, the description and **+ Add sub-task** | Todoist | Same sheet; everything saves as you type. | 0.0.3 (contents since 0.0.2) |
-| Swipe right to complete, swipe left to pick a new date | Todoist | Same directions. Long-press opens the other actions. | 0.0.2 |
+| **Browse** holds Search, your lists (with a + to add one and a coloured # in front of each, and how many tasks are left), and the rest | Todoist | Search, My lists, Completed, Trash, About. | 0.0.3 |
+| **Search** is a page under Browse that keeps the bottom bar (Browse still lit) and the + button: a back arrow, a rounded search box, and quick links in the accent colour | Todoist | Same; the quick links go to Inbox, Today (with its date mark) and Upcoming, and it finds tasks and lists as you type. Found tasks swipe and long-press like anywhere else. | 0.0.5 (page since 0.0.3) |
+| Tapping a task opens it in a sheet that slides up over the list: the list's name at the top (tap to move it) with ⋮ beside it, the title with its circle, the date, a priority button, the description and **+ Add sub-task** | Todoist | Same sheet; ⋮ holds Share and Delete. Everything saves as you type. | 0.0.3 (Share since 0.0.5) |
+| Swipe right to complete, swipe left to pick a new date | Todoist | Same directions. Long-press opens the other actions, Share among them. | 0.0.2 |
 | Completed tasks stay out of sight unless you turn them on | both | Off by default; turn on with Display. A Completed page in Browse shows everything done, by day. | 0.0.3 |
 | Deleted tasks can be brought back | both | Trash keeps them 30 days. | 0.0.2 |
+| A **home-screen widget** listing today's tasks or one list: a round tick to complete each, tap a task to open it, a + to add one without opening the app | both | Same. Pick Today, the Inbox or one of your lists when placing it; long-press it later to change. It resizes, follows dark mode, turns over at midnight, and late tasks show their date in red. | 0.0.5 |
+| A small **add widget**: one tap opens quick add over the home screen | both | Same; the task goes to the Inbox, and quick add stays open for the next one. | 0.0.5 |
+| **Share** a task or a whole list as text, into messages or notes | both | A task shares as its name, date and priority, description and sub-tasks as a checklist; a page shares as a checklist under its name. It goes through Android's share menu, never the internet. | 0.0.5 |
+| **Share into** the app from anywhere: pick it in another app's share menu and the text becomes a task | both | "Add to TaskWright" opens quick add over that app with the text filled in: a subject or the first line becomes the title, the rest the description. | 0.0.5 |
+| Long-press the app icon for **shortcuts** | both | Add task, Today, Upcoming and Search. | 0.0.5 |
 
 ## What people put up with (leave it out)
 
@@ -44,21 +51,24 @@ These are the parts of those apps that TaskWright removes on purpose:
 - Sign-up and an onboarding questionnaire (your name, a photo, how you manage tasks today) before the first task.
   TaskWright opens straight on Today.
 - Asking to turn on morning and evening notifications and a daily e-mail during setup. TaskWright asks for nothing.
-- "Try Pro" banners, a free-trial pop-up, and Pro badges on layouts, deadlines, locations, reminders and themes.
-  Everything TaskWright has is free.
-- An intro video, a getting-started project full of sample tasks, and help pages that open in a browser.
-- Account, team, calendar-sync, "copy link" and "e-mail tasks to Inbox" features. Tasks stay on the phone;
-  TaskWright has no internet permission.
+- "Try Pro" banners, a free-trial pop-up, and Pro badges on layouts, deadlines, locations, reminders, themes and app
+  icons. Everything TaskWright has is free.
+- An intro video, a getting-started project full of sample tasks, a floating help button, and help pages that open in
+  a browser.
+- Account, team, invite-people, templates, calendar-sync, "copy link" and "e-mail tasks to Inbox" features. Tasks stay
+  on the phone; TaskWright has no internet permission.
+- A notifications bell, comments and an activity log on every project, and a "recently visited" history in Search.
+  TaskWright keeps no record of where you've been; its Search offers the same three quick links every time.
 - AI assistants, productivity scores, streaks and karma. A to-do list shouldn't judge you.
 
 ## Not yet (on the way)
 
 These are familiar and free in those apps, and planned for later TaskWright versions:
 
-- Sections inside a list, and dragging tasks into your own order.
-- Board and calendar layouts.
+- Sections inside a list (with their own count and a way to fold them), and dragging tasks into your own order.
+- Board and calendar layouts, and a few-days-at-a-time layout for Upcoming.
 - Due times and reminders (the first version to ask for the Notifications permission), and repeating tasks.
-- Labels and filters, comments on a task, typing dates in the title ("tomorrow"), and a home-screen widget.
+- Labels and filters, comments on a task, and typing dates in the title ("tomorrow").
 
 ## Versions
 
@@ -68,4 +78,7 @@ These are familiar and free in those apps, and planned for later TaskWright vers
   Priority 1 to 4, the date sheet with a calendar, Browse and Search pages. No permissions.
 - **0.0.4:** fixes from daily use: dates move on at midnight, Back goes to Today before leaving, the Upcoming strip
   follows the list, firmer swipes, and clearer screen-reader labels. No permissions.
+- **0.0.5:** widgets and sharing: a task widget and an add widget, sharing tasks and pages out and text in,
+  app-icon shortcuts; checked against the screenshots again for the Today date icon, the description line on cards,
+  the quick add chip row, and Search keeping the bottom bar. No permissions.
 - **Later:** see "Not yet" above, plus a backup file and import from Todoist and TickTick exports.

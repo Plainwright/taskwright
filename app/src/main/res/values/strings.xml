@@ -83,7 +83,26 @@
     <string name="move_to_list">Move to list</string>
     <string name="delete">Delete</string>
     <string name="delete_task">Delete task</string>
-    <string name="has_notes">Has a description</string>
+    <string name="share">Share</string>
+    <string name="share_nothing">Nothing to do</string>
+
+    <!-- Quick add from the home screen and other apps -->
+    <string name="add_to_app">Add to TaskWright</string>
+    <string name="added_to">Added to %1$s</string>
+
+    <!-- Home-screen widgets -->
+    <string name="widget_list_name">Tasks</string>
+    <string name="widget_list_description">Today, or one of your lists. Tick tasks off and add new ones from the home screen.</string>
+    <string name="widget_add_name">Add task</string>
+    <string name="widget_add_description">One tap opens quick add over your home screen.</string>
+    <string name="widget_choose_title">Show in this widget</string>
+    <string name="widget_complete">Complete %1$s</string>
+    <string name="widget_preview_1">Water the plants</string>
+    <string name="widget_preview_2">Pay the phone bill</string>
+    <string name="widget_preview_3">Call the dentist</string>
+
+    <!-- Launcher shortcuts -->
+    <string name="shortcut_add_long">Add a task</string>
 
     <!-- Task screen -->
     <string name="back">Back</string>

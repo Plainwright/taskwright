@@ -3,6 +3,38 @@
 Everything added, changed or removed in TaskWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.5] - 2026-12-11
+
+Widgets and sharing: TaskWright on the home screen, and tasks in and out of other apps through Android's share
+menu. A second pass over the Todoist screenshots brought a few more things where people expect them.
+
+### Added
+- A task widget for the home screen. It shows Today (late tasks first, their date in red) or a list you pick when
+  you place it; long-press it to pick again. Tick a task's circle to complete it, tap a task to open it in
+  TaskWright, tap the title to open that page, and + to add a task without opening the app. It resizes, follows
+  dark mode, and moves on to the new day at midnight.
+- An add widget: a one-tap + that opens quick add over the home screen. Tasks go to the Inbox, and quick add stays
+  open for the next one.
+- Long-press TaskWright's icon for shortcuts: Add task, Today, Upcoming and Search.
+- Share a task from its ⋮ menu or the long-press sheet: its name, date and priority, description, and sub-tasks as a
+  checklist.
+- Share a page from its ⋮ menu: Today, Upcoming, the Inbox or any list, as a checklist of what's left to do.
+- "Add to TaskWright" in other apps' share menus: quick add opens over that app with the shared text filled in.
+  A subject or the first line becomes the title and the rest the description.
+
+### Changed
+- The Today tab in the bottom bar shows today's date on a small calendar page.
+- Task cards show the start of the description in grey under the title, instead of a small notes mark.
+- Quick add puts the list, date and priority chips in one row with the send button at its end.
+- Search is a page under Browse that keeps the bottom bar and the + button; found tasks swipe and long-press like
+  everywhere else. Its Today link carries the date mark.
+- Inbox, Today and Upcoming now have a ⋮ menu too, for Share.
+- A task added just as quick add closes is always saved.
+
+### Permissions
+- None. The widgets update without any permission: the midnight update uses an alarm that doesn't wake the phone,
+  and sharing goes through Android's share menu, never the internet.
+
 ## [0.0.4] - 2026-12-11
 
 Fixes from using 0.0.3 every day: dates that stayed on yesterday, a Back button that left too soon, an Upcoming

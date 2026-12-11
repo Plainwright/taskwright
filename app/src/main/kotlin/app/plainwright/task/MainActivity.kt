@@ -1,5 +1,6 @@
 package app.plainwright.task
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -7,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,7 +24,6 @@ import app.plainwright.task.ui.DetailViewModel
 import app.plainwright.task.ui.HomeMessage
 import app.plainwright.task.ui.HomeScreen
 import app.plainwright.task.ui.LocalToday
-import app.plainwright.task.ui.SearchScreen
 import app.plainwright.task.ui.TasksViewModel
 import app.plainwright.task.ui.TrashScreen
 import app.plainwright.task.ui.Views
@@ -34,20 +35,30 @@ val TaskIndigo = Color(0xFF4F46E5)
 /** Pages shown instead of the home screen. A task opens in a sheet over whichever page is showing. */
 private object Routes {
     const val HOME = "home"
-    const val SEARCH = "search"
     const val TRASH = "trash"
     const val ABOUT = "about"
 }
 
 class MainActivity : ComponentActivity() {
+    /** A page or task a widget or shortcut asked for, waiting to be shown. */
+    private var request by mutableStateOf<LaunchRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Only a fresh start follows the intent; after a rotation the screen is already where it should be.
+        if (savedInstanceState == null) request = Launch.request(intent)
         enableEdgeToEdge()
         setContent {
             PlainwrightTheme(accent = TaskIndigo, onAccent = Color.White) {
                 CompositionLocalProvider(LocalToday provides rememberToday()) { App() }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Launch.request(intent)?.let { request = it }
     }
 
     /** Every page, with the task sheet over whichever one is showing. */
@@ -61,19 +72,17 @@ class MainActivity : ComponentActivity() {
         var openTask by rememberSaveable { mutableStateOf<String?>(null) }
         var message by remember { mutableStateOf<HomeMessage?>(null) }
 
-        fun goHome(target: String) {
-            view = target
+        val asked = request
+        LaunchedEffect(asked) {
+            if (asked == null) return@LaunchedEffect
             route = Routes.HOME
+            asked.view?.let { view = it }
+            openTask = asked.taskId
+            request = null
         }
 
         when (route) {
             Routes.TRASH -> TrashScreen(vm = tasks, onBack = { route = Routes.HOME })
-            Routes.SEARCH -> SearchScreen(
-                vm = tasks,
-                onBack = { route = Routes.HOME },
-                onOpenTask = { openTask = it },
-                onView = ::goHome,
-            )
             Routes.ABOUT -> {
                 BackHandler { route = Routes.HOME }
                 AboutPlainwrightScreen(
@@ -88,10 +97,6 @@ class MainActivity : ComponentActivity() {
                 view = view,
                 onView = { view = it },
                 onOpenTask = { openTask = it },
-                onSearch = {
-                    tasks.setQuery("")
-                    route = Routes.SEARCH
-                },
                 onTrash = { route = Routes.TRASH },
                 onAbout = { route = Routes.ABOUT },
                 message = message,
