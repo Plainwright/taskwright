@@ -765,18 +765,21 @@ private fun WeekStrip(
             .padding(horizontal = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onMonth, modifier = Modifier.weight(1f, fill = false)) {
-                Text(
-                    shown.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+            // The month takes all the room up to the arrows; it only shortens when that isn't enough.
+            Box(Modifier.weight(1f)) {
+                TextButton(onClick = onMonth) {
+                    Text(
+                        shown.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+                }
             }
-            Box(Modifier.weight(1f))
             IconButton(onClick = { onWeek(-1) }, enabled = canGoBack) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.previous_week))
             }

@@ -10,6 +10,10 @@ import app.plainwright.task.model.schedule
 import app.plainwright.task.model.withSchedule
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Methods that take many ids run their query a batch at a time, all in one transaction (see [inBatches]); call those
+ * rather than the `…Batch` queries, which take at most [BATCH_SIZE] ids.
+ */
 @Dao
 interface TaskDao {
     @Query("SELECT * FROM tasks WHERE deletedAt IS NULL")
@@ -33,7 +37,11 @@ interface TaskDao {
     fun observe(id: String): Flow<Task?>
 
     @Query("SELECT * FROM tasks WHERE id IN (:ids)")
-    suspend fun getMany(ids: List<String>): List<Task>
+    suspend fun getManyBatch(ids: List<String>): List<Task>
+
+    /** The tasks with these ids, any number of them. */
+    @Transaction
+    suspend fun getMany(ids: List<String>): List<Task> = inBatches(ids) { getManyBatch(it) }.flatten()
 
     @Upsert
     suspend fun upsert(task: Task)
@@ -42,7 +50,12 @@ interface TaskDao {
     suspend fun upsertAll(tasks: List<Task>)
 
     @Query("UPDATE tasks SET completedAt = :at, updatedAt = :now WHERE id IN (:ids)")
-    suspend fun setCompleted(ids: List<String>, at: Long?, now: Long)
+    suspend fun setCompletedBatch(ids: List<String>, at: Long?, now: Long)
+
+    @Transaction
+    suspend fun setCompleted(ids: List<String>, at: Long?, now: Long) {
+        inBatches(ids) { setCompletedBatch(it, at, now) }
+    }
 
     /**
      * Ticks tasks off. Repeating tasks move to their next date instead of being finished. Returns the tasks as they
@@ -88,13 +101,28 @@ interface TaskDao {
     }
 
     @Query("UPDATE tasks SET priority = :priority, updatedAt = :now WHERE id IN (:ids)")
-    suspend fun setPriority(ids: List<String>, priority: Int, now: Long)
+    suspend fun setPriorityBatch(ids: List<String>, priority: Int, now: Long)
+
+    @Transaction
+    suspend fun setPriority(ids: List<String>, priority: Int, now: Long) {
+        inBatches(ids) { setPriorityBatch(it, priority, now) }
+    }
 
     @Query("UPDATE tasks SET listId = :listId, updatedAt = :now WHERE id IN (:ids)")
-    suspend fun setList(ids: List<String>, listId: String, now: Long)
+    suspend fun setListBatch(ids: List<String>, listId: String, now: Long)
+
+    @Transaction
+    suspend fun setList(ids: List<String>, listId: String, now: Long) {
+        inBatches(ids) { setListBatch(it, listId, now) }
+    }
 
     @Query("UPDATE tasks SET deletedAt = :at WHERE id IN (:ids)")
-    suspend fun moveToTrash(ids: List<String>, at: Long)
+    suspend fun moveToTrashBatch(ids: List<String>, at: Long)
+
+    @Transaction
+    suspend fun moveToTrash(ids: List<String>, at: Long) {
+        inBatches(ids) { moveToTrashBatch(it, at) }
+    }
 
     @Query("UPDATE tasks SET deletedAt = :at WHERE listId = :listId AND deletedAt IS NULL")
     suspend fun moveListToTrash(listId: String, at: Long)
@@ -105,10 +133,20 @@ interface TaskDao {
             "listId = CASE WHEN listId IN (SELECT id FROM lists) THEN listId ELSE '" + TaskList.INBOX_ID + "' END " +
             "WHERE id IN (:ids)",
     )
-    suspend fun restore(ids: List<String>)
+    suspend fun restoreBatch(ids: List<String>)
+
+    @Transaction
+    suspend fun restore(ids: List<String>) {
+        inBatches(ids) { restoreBatch(it) }
+    }
 
     @Query("DELETE FROM tasks WHERE id IN (:ids) AND deletedAt IS NOT NULL")
-    suspend fun deleteForever(ids: List<String>)
+    suspend fun deleteForeverBatch(ids: List<String>)
+
+    @Transaction
+    suspend fun deleteForever(ids: List<String>) {
+        inBatches(ids) { deleteForeverBatch(it) }
+    }
 
     @Query("DELETE FROM tasks WHERE deletedAt IS NOT NULL")
     suspend fun emptyTrash()
