@@ -8,7 +8,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,7 +19,8 @@ import app.plainwright.task.ui.LocalToday
 import app.plainwright.task.ui.QuickAddSheet
 import app.plainwright.task.ui.TasksViewModel
 import app.plainwright.task.ui.Views
-import app.plainwright.task.ui.rememberToday
+import app.plainwright.task.ui.ProvideClock
+import app.plainwright.task.ui.ReminderAskHost
 import app.plainwright.task.widget.Widgets
 
 /**
@@ -40,7 +40,7 @@ class AddActivity : ComponentActivity() {
         val view = Launch.safeView(intent?.getStringExtra(Launch.EXTRA_VIEW))
         setContent {
             PlainwrightTheme(accent = TaskIndigo, onAccent = Color.White) {
-                CompositionLocalProvider(LocalToday provides rememberToday()) {
+                ProvideClock { ReminderAskHost {
                     val vm: TasksViewModel = viewModel()
                     val lists by vm.lists.collectAsStateWithLifecycle()
                     val today = LocalToday.current
@@ -53,17 +53,17 @@ class AddActivity : ComponentActivity() {
                         initialNotes = shared?.notes.orEmpty(),
                         // Shared text is one task; from the home screen, add as many as you like.
                         keepOpen = !sharing,
-                        onAdd = { title, notes, due, priority, listId ->
+                        onAdd = { title, notes, schedule, priority, listId ->
                             // A list deleted since the widget was drawn can't take tasks; the Inbox always can.
                             val list = lists.firstOrNull { it.id == listId }
                             val target = list?.id ?: TaskList.INBOX_ID
-                            vm.addTask(title, notes, due, priority, target)
+                            vm.addTask(title, notes, schedule, priority, target)
                             Toast.makeText(this, getString(R.string.added_to, Widgets.listTitle(this, list)), Toast.LENGTH_SHORT).show()
                             if (sharing) finish()
                         },
                         onDismiss = ::finish,
                     )
-                }
+                } }
             }
         }
     }

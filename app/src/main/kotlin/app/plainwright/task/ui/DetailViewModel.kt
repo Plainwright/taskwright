@@ -5,8 +5,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.plainwright.task.TaskWrightApp
 import app.plainwright.task.data.Task
+import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.Subtask
 import app.plainwright.task.model.Subtasks
+import app.plainwright.task.model.schedule
+import app.plainwright.task.model.today
+import app.plainwright.task.model.withSchedule
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +20,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 
 /** A sub-task row while it's being edited; [key] keeps focus steady while the text changes. */
 data class EditSubtask(val key: Long, val text: String, val done: Boolean)
@@ -27,11 +32,14 @@ data class DetailState(
     val title: String = "",
     val notes: String = "",
     val subtasks: List<EditSubtask> = emptyList(),
-    val due: Long? = null,
+    /** The day, time, reminder and repeat. */
+    val schedule: Schedule = Schedule(),
     val priority: Int = 0,
     val listId: String = "",
     val completedAt: Long? = null,
-)
+) {
+    val due: Long? get() = schedule.due
+}
 
 /** Edits one task and saves as you type. There is no Save button: leaving the screen keeps every change. */
 class DetailViewModel(app: Application) : AndroidViewModel(app) {
@@ -64,7 +72,7 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
                     title = task.title,
                     notes = task.notes,
                     subtasks = Subtasks.parse(task.subtasks).map { EditSubtask(nextKey++, it.text, it.done) },
-                    due = task.due,
+                    schedule = task.schedule,
                     priority = task.priority,
                     listId = task.listId,
                     completedAt = task.completedAt,
@@ -75,10 +83,27 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTitle(value: String) = change { it.copy(title = value.replace('\n', ' ')) }
     fun setNotes(value: String) = change { it.copy(notes = value) }
-    fun setDue(value: Long?) = change { it.copy(due = value) }
+    fun setSchedule(value: Schedule) = change { it.copy(schedule = value) }
+    fun setReminder(minutes: Int?) = change { it.copy(schedule = it.schedule.withReminder(minutes)) }
     fun setPriority(value: Int) = change { it.copy(priority = value) }
     fun setList(value: String) = change { it.copy(listId = value) }
-    fun toggleCompleted() = change { it.copy(completedAt = if (it.completedAt == null) System.currentTimeMillis() else null) }
+
+    /**
+     * Ticks the task off, or back on. A repeating task moves to its next date instead, with its sub-tasks unticked;
+     * the date it moved to is returned so the sheet can say so.
+     */
+    fun toggleCompleted(): Long? {
+        val s = _state.value
+        val rule = s.schedule.repeat
+        val due = s.schedule.due
+        if (s.completedAt == null && rule != null && due != null) {
+            val next = rule.next(LocalDate.ofEpochDay(due), today(System.currentTimeMillis())).toEpochDay()
+            change { it.copy(schedule = it.schedule.copy(due = next), subtasks = it.subtasks.map { st -> st.copy(done = false) }) }
+            return next
+        }
+        change { it.copy(completedAt = if (it.completedAt == null) System.currentTimeMillis() else null) }
+        return null
+    }
 
     fun setSubtaskText(key: Long, text: String) =
         change { s -> s.copy(subtasks = s.subtasks.map { if (it.key == key) it.copy(text = text) else it }) }
@@ -147,12 +172,11 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
                     title = s.title.trim(),
                     notes = s.notes,
                     subtasks = Subtasks.format(s.subtasks.map { Subtask(it.text, it.done) }),
-                    due = s.due,
                     priority = s.priority,
                     listId = s.listId,
                     completedAt = s.completedAt,
                     updatedAt = System.currentTimeMillis(),
-                ),
+                ).withSchedule(s.schedule),
             )
         }
     }

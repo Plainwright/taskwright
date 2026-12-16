@@ -26,6 +26,9 @@ object Subtasks {
         items.filter { it.text.isNotBlank() }
             .joinToString("\n") { (if (it.done) DONE else OPEN) + it.text.replace('\n', ' ') }
 
+    /** The same sub-tasks, none of them ticked: a repeating task starts afresh each time. */
+    fun untickAll(text: String): String = if (text.isEmpty()) text else format(parse(text).map { it.copy(done = false) })
+
     /** How many sub-tasks are done, out of how many. */
     fun progress(text: String): Pair<Int, Int> {
         val items = parse(text)

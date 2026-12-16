@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.text.format.DateFormat
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import android.view.View
@@ -12,11 +13,12 @@ import app.plainwright.task.R
 import app.plainwright.task.TaskWrightApp
 import app.plainwright.task.model.DueTone
 import app.plainwright.task.model.Priority
-import app.plainwright.task.model.dueLabel
 import app.plainwright.task.model.dueTone
+import app.plainwright.task.model.isLate
 import app.plainwright.task.model.today
-import app.plainwright.task.ui.dueText
-import java.time.LocalDate
+import app.plainwright.task.ui.whenText
+import java.time.Instant
+import java.time.ZoneId
 
 /** Hands the task widget its rows. */
 class TaskListWidgetService : RemoteViewsService() {
@@ -34,6 +36,7 @@ private class WidgetRow(
     val due: String?,
     /** The date's colour, or null for the quiet grey. */
     val dueColor: Int?,
+    val repeats: Boolean,
     val list: String?,
     /** The tick's colour, or null for the quiet grey. */
     val tickColor: Int?,
@@ -49,19 +52,29 @@ private class TaskRows(private val context: Context, private val widgetId: Int) 
     override fun onDataSetChanged() {
         val app = context.applicationContext as TaskWrightApp
         val dao = app.database.tasks()
-        val today = today(System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val today = today(now)
+        val minute = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalTime().let { it.hour * 60 + it.minute }
+        val is24 = DateFormat.is24HourFormat(context)
         val page = Widgets.page(context, widgetId, dao.tasksNow(), dao.listsNow(), today, app.settings.sort)
         view = page.view
         rows = page.tasks.map { task ->
             val due = task.due
-            // Today's own tasks need no date; late ones and a list's tasks show theirs.
-            val showDue = due != null && (!page.isToday || due < today.toEpochDay())
+            // Today's own tasks need no date, only their time; late ones and a list's tasks show their date too.
+            val showDate = due != null && (!page.isToday || due < today.toEpochDay())
+            val showWhen = due != null && (showDate || task.dueTime != null)
+            val late = due != null && isLate(due, task.dueTime, today, minute)
             WidgetRow(
                 id = task.id,
                 title = task.title.ifBlank { context.getString(R.string.untitled_task) },
                 notes = task.notes.trim().replace(lineBreaks, " "),
-                due = if (showDue) dueText(context.resources, dueLabel(LocalDate.ofEpochDay(due), today)) else null,
-                dueColor = if (showDue) dueArgb(dueTone(due, today)) else null,
+                due = if (showWhen) whenText(context.resources, due, task.dueTime, today, is24, showDate) else null,
+                dueColor = when {
+                    due == null -> null
+                    late -> dueArgb(DueTone.OVERDUE)
+                    else -> dueArgb(dueTone(due, today))
+                },
+                repeats = due != null && task.repeatRule != null,
                 list = if (page.isToday) Widgets.listTitle(context, page.lists[task.listId]) else null,
                 tickColor = priorityArgb(task.priority),
             )
@@ -76,10 +89,12 @@ private class TaskRows(private val context: Context, private val widgetId: Int) 
         views.setTextViewText(R.id.row_title, row.title)
         views.setViewVisibility(R.id.row_notes, if (row.notes.isEmpty()) View.GONE else View.VISIBLE)
         views.setTextViewText(R.id.row_notes, row.notes)
-        views.setViewVisibility(R.id.row_meta, if (row.due == null && row.list == null) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.row_meta, if (row.due == null && row.list == null && !row.repeats) View.GONE else View.VISIBLE)
         views.setTextViewText(R.id.row_due, row.due.orEmpty())
         // Rows are reused, so every colour is set each time, or a row could keep the last task's.
         views.color(R.id.row_due, "setTextColor", row.dueColor)
+        views.setViewVisibility(R.id.row_repeat, if (row.repeats) View.VISIBLE else View.GONE)
+        views.color(R.id.row_repeat, "setColorFilter", row.dueColor)
         views.setTextViewText(R.id.row_list, row.list.orEmpty())
         views.color(R.id.row_tick, "setColorFilter", row.tickColor)
         views.setContentDescription(R.id.row_tick, context.getString(R.string.widget_complete, row.title))

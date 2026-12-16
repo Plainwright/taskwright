@@ -7,7 +7,9 @@ import app.plainwright.task.R
 import app.plainwright.task.TaskWrightApp
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
+import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.TaskSort
+import app.plainwright.task.model.withSchedule
 import app.plainwright.task.model.Trash
 import app.plainwright.task.widget.Widgets
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +68,7 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Adds a task. It's saved even if the screen closes straight away, as quick add over another app does. */
-    fun addTask(title: String, notes: String, due: Long?, priority: Int, listId: String) = tw.scope.launch {
+    fun addTask(title: String, notes: String, schedule: Schedule, priority: Int, listId: String) = tw.scope.launch {
         val now = System.currentTimeMillis()
         dao.upsert(
             Task(
@@ -74,20 +76,25 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
                 listId = listId,
                 title = title.trim(),
                 notes = notes.trim(),
-                due = due,
                 priority = priority,
                 createdAt = now,
                 updatedAt = now,
-            ),
+            ).withSchedule(schedule),
         )
     }
 
-    fun setCompleted(ids: Set<String>, done: Boolean) = launch {
-        val now = System.currentTimeMillis()
-        dao.setCompleted(ids.toList(), if (done) now else null, now)
-    }
+    /** Ticks tasks off; a repeating task moves to its next date instead. */
+    fun complete(ids: Set<String>) = launch { dao.complete(ids.toList(), System.currentTimeMillis()) }
+
+    /** Marks tasks as not done again. */
+    fun reopen(ids: Set<String>) = launch { dao.setCompleted(ids.toList(), null, System.currentTimeMillis()) }
+
+    /** Undo for completing or moving tasks: puts their dates, repeats, sub-tasks and done state back as in [before]. */
+    fun putBack(before: List<Task>) = launch { dao.putBack(before, System.currentTimeMillis()) }
 
     fun setDue(ids: Set<String>, due: Long?) = launch { dao.setDue(ids.toList(), due, System.currentTimeMillis()) }
+
+    fun setSchedule(id: String, schedule: Schedule) = launch { dao.setSchedule(id, schedule, System.currentTimeMillis()) }
 
     fun setPriority(ids: Set<String>, priority: Int) =
         launch { dao.setPriority(ids.toList(), priority, System.currentTimeMillis()) }

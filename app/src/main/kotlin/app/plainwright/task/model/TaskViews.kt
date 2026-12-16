@@ -22,8 +22,11 @@ enum class TaskSort { DUE, PRIORITY, CREATED, TITLE }
 
 val Task.isCompleted: Boolean get() = completedAt != null
 
-/** Tasks with no date go last; among the rest, earlier first. */
-private val byDue: Comparator<Task> = compareBy<Task> { it.due == null }.thenBy { it.due ?: 0L }
+/** Within a day, tasks with a time come first, earliest first; tasks for any time of the day follow. */
+private val byTime: Comparator<Task> = compareBy<Task> { it.dueTime == null }.thenBy { it.dueTime ?: 0 }
+
+/** Tasks with no date go last; among the rest, earlier first, by day and then by time. */
+private val byDue: Comparator<Task> = compareBy<Task> { it.due == null }.thenBy { it.due ?: 0L }.then(byTime)
 private val byPriority: Comparator<Task> = compareByDescending { it.priority }
 private val byCreated: Comparator<Task> = compareBy<Task> { it.createdAt }.thenBy { it.id }
 
@@ -45,7 +48,8 @@ private fun nameOrder(): Comparator<Any?> = Collator.getInstance().apply { stren
 private fun Task.doneOn(today: LocalDate, zone: ZoneId): Boolean = completedAt?.let { dayOf(it, zone) == today } == true
 
 /**
- * What Today shows: open tasks that are late, then open tasks due today, most important first,
+ * What Today shows: open tasks that are late, then open tasks due today (those with a time first, in time order,
+ * then the rest, most important first),
  * and, when [includeCompleted], the tasks already done: those due today, and late ones ticked off today,
  * most recently done first.
  */
@@ -65,7 +69,7 @@ fun todayView(
     val t = today.toEpochDay()
     return TodayView(
         overdue = open.filter { it.due!! < t }.sortedWith(byDue.then(byPriority).then(byCreated)),
-        today = open.filter { it.due == t }.sortedWith(byPriority.then(byCreated)),
+        today = open.filter { it.due == t }.sortedWith(byTime.then(byPriority).then(byCreated)),
         completed = if (includeCompleted) {
             tasks.filter { it.isCompleted && it.due != null && (it.due == t || (it.due < t && it.doneOn(today, zone))) }
                 .sortedByDescending { it.completedAt }
@@ -82,7 +86,8 @@ data class DayGroup(val date: LocalDate?, val tasks: List<Task>) {
 
 /**
  * Upcoming: late tasks first, then every day from today on, in order, empty days included, for at least
- * [minDays] days and up to the last day that has a task. Open tasks come first in each day, most important first;
+ * [minDays] days and up to the last day that has a task. Open tasks come first in each day, those with a time in time
+ * order, then the rest, most important first;
  * with [includeCompleted], the day's done tasks follow them, and today also lists late tasks ticked off today.
  */
 fun upcomingView(
@@ -103,7 +108,7 @@ fun upcomingView(
         val group = byDay[day].orEmpty()
         DayGroup(
             LocalDate.ofEpochDay(day),
-            group.filter { !it.isCompleted }.sortedWith(byPriority.then(byCreated)) +
+            group.filter { !it.isCompleted }.sortedWith(byTime.then(byPriority).then(byCreated)) +
                 group.filter { it.isCompleted }.sortedByDescending { it.completedAt },
         )
     }
@@ -158,3 +163,17 @@ fun searchLists(lists: List<TaskList>, query: String, inboxName: String): List<T
  */
 fun widgetTasks(tasks: List<Task>, listId: String?, today: LocalDate, sort: TaskSort): List<Task> =
     if (listId == null) todayView(tasks, today).let { it.overdue + it.today } else listView(tasks, listId, sort).open
+
+/**
+ * When a widget next needs redrawing without any task changing: the moment the next open task due today reaches its
+ * time (it turns red), or the start of tomorrow, whichever comes first.
+ */
+fun nextWidgetChange(tasks: List<Task>, now: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+    val tomorrow = now + millisUntilTomorrow(now, zone)
+    val day = today(now, zone).toEpochDay()
+    return tasks.asSequence()
+        .filter { !it.isCompleted && it.due == day && it.dueTime != null }
+        .map { ReminderTimes.at(day, it.dueTime!!, 0, zone) + 60_000L }
+        .filter { it > now }
+        .fold(tomorrow) { soonest, at -> minOf(soonest, at) }
+}

@@ -22,9 +22,10 @@ class TaskViewsTest {
         listId: String = TaskList.INBOX_ID,
         notes: String = "",
         subtasks: String = "",
+        time: Int? = null,
     ) = Task(
         id = id, listId = listId, title = title, notes = notes, subtasks = subtasks, due = due?.let(::day),
-        priority = priority, completedAt = completedAt, createdAt = created, updatedAt = created,
+        dueTime = time, priority = priority, completedAt = completedAt, createdAt = created, updatedAt = created,
     )
 
     private fun List<Task>.ids() = map { it.id }
@@ -279,5 +280,42 @@ class TaskViewsTest {
             task("other", title = "Avocado", listId = "work"),
         )
         assertEquals(listOf("a", "b"), widgetTasks(tasks, "shop", today, TaskSort.TITLE).ids())
+    }
+
+    @Test
+    fun timedTasksComeFirstInTimeOrderThenTheRestByPriority() {
+        val tasks = listOf(
+            task("p1", due = "2026-12-10", priority = 3, created = 1),
+            task("at-14", due = "2026-12-10", time = 14 * 60, created = 2),
+            task("at-9", due = "2026-12-10", time = 9 * 60, priority = 0, created = 3),
+            task("p4", due = "2026-12-10", created = 4),
+            task("late-at-8", due = "2026-12-09", time = 8 * 60, created = 5),
+            task("late-any", due = "2026-12-09", priority = 3, created = 6),
+        )
+        val view = todayView(tasks, today)
+        assertEquals(listOf("at-9", "at-14", "p1", "p4"), view.today.ids())
+        // Late tasks: by day, then time, then priority; a time comes before "any time that day".
+        assertEquals(listOf("late-at-8", "late-any"), view.overdue.ids())
+        val upcoming = upcomingView(tasks, today, minDays = 1)
+        assertEquals(listOf("at-9", "at-14", "p1", "p4"), upcoming.first { it.date == today }.tasks.ids())
+        // Sorting a list by due date also puts earlier times first.
+        assertEquals(listOf("late-at-8", "late-any", "at-9", "at-14", "p1", "p4"), sortTasks(tasks, TaskSort.DUE).ids())
+    }
+
+    @Test
+    fun widgetsRedrawWhenATimePassesOrAtMidnight() {
+        val zone = ZoneOffset.UTC
+        val now = today.atTime(10, 0).toInstant(zone).toEpochMilli()
+        val midnight = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        assertEquals(midnight, nextWidgetChange(emptyList(), now, zone))
+        val tasks = listOf(
+            task("past", due = "2026-12-10", time = 9 * 60),
+            task("later", due = "2026-12-10", time = 15 * 60),
+            task("soon", due = "2026-12-10", time = 11 * 60 + 30),
+            task("done", due = "2026-12-10", time = 10 * 60 + 30, completedAt = 1),
+            task("tomorrow", due = "2026-12-11", time = 8 * 60),
+        )
+        // Just after 11:30, when "soon" turns late.
+        assertEquals(today.atTime(11, 31).toInstant(zone).toEpochMilli(), nextWidgetChange(tasks, now, zone))
     }
 }

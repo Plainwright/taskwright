@@ -1,5 +1,6 @@
 package app.plainwright.task.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,10 +22,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.AlarmOff
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
@@ -53,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,11 +76,13 @@ import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Subtask
 import app.plainwright.task.model.dueLabel
+import app.plainwright.task.reminders.Reminders
 import java.time.LocalDate
 
 /**
  * One task, in a sheet that slides up over the list: the list it's in at the top (tap to move it) with Share and
- * Delete behind ⋮, the title with its circle, the description, the date, the priority and the sub-tasks.
+ * Delete behind ⋮, the title with its circle, the description, the date with its time and repeat, the reminder,
+ * the priority and the sub-tasks.
  * Everything saves as you type.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,9 +113,12 @@ fun DetailSheet(
     var menu by remember { mutableStateOf(false) }
     var priorityMenu by remember { mutableStateOf(false) }
     var listMenu by remember { mutableStateOf(false) }
+    var reminderMenu by remember { mutableStateOf(false) }
     var dateSheet by rememberSaveable { mutableStateOf(false) }
     val today = LocalToday.current
     val context = LocalContext.current
+    val res = LocalResources.current
+    val ask = LocalReminderAsk.current
 
     ModalBottomSheet(onDismissRequest = { close() }) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
@@ -160,7 +170,7 @@ fun DetailSheet(
                             onClick = {
                                 menu = false
                                 shareTask(
-                                    context, today, s.title, s.notes, s.due, s.priority,
+                                    context, today, s.title, s.notes, s.schedule, s.priority,
                                     s.subtasks.map { Subtask(it.text, it.done) }, s.completedAt != null,
                                 )
                             },
@@ -182,7 +192,13 @@ fun DetailSheet(
                     TickCircle(
                         done = done,
                         priority = s.priority,
-                        onClick = vm::toggleCompleted,
+                        onClick = {
+                            // A repeating task moves on rather than being done; say where to.
+                            vm.toggleCompleted()?.let { next ->
+                                val label = dueText(res, dueLabel(LocalDate.ofEpochDay(next), today))
+                                Toast.makeText(context, res.getString(R.string.repeat_next, label), Toast.LENGTH_SHORT).show()
+                            }
+                        },
                         size = 24.dp,
                         name = s.title.ifBlank { stringResource(R.string.untitled_task) },
                     )
@@ -211,9 +227,10 @@ fun DetailSheet(
             )
 
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            // The date, in its colour; tap to change it.
-            val d = s.due
-            val dateColor = d?.let { if (done) MaterialTheme.colorScheme.onSurfaceVariant else dueColor(it, today) }
+            // The date and time, in their colour, and how it repeats; tap to change any of them.
+            val sc = s.schedule
+            val d = sc.due
+            val dateColor = d?.let { if (done) MaterialTheme.colorScheme.onSurfaceVariant else scheduleColor(it, sc.time, today) }
                 ?: MaterialTheme.colorScheme.onSurfaceVariant
             Row(
                 modifier = Modifier
@@ -223,11 +240,73 @@ fun DetailSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = dateColor)
-                Text(
-                    d?.let { dueText(dueLabel(LocalDate.ofEpochDay(it), today)) } ?: stringResource(R.string.date),
-                    modifier = Modifier.padding(start = 16.dp),
-                    color = if (d == null) MaterialTheme.colorScheme.onSurfaceVariant else dateColor,
-                )
+                Column(Modifier.padding(start = 16.dp)) {
+                    Text(
+                        d?.let { whenText(it, sc.time, today) } ?: stringResource(R.string.date),
+                        color = if (d == null) MaterialTheme.colorScheme.onSurfaceVariant else dateColor,
+                    )
+                    val rule = sc.repeat
+                    val date = sc.date
+                    if (rule != null && date != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                            Icon(
+                                Icons.Outlined.Repeat,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                repeatLongText(res, rule, date),
+                                modifier = Modifier.padding(start = 4.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            // The reminder, once there's a time to remind at.
+            if (sc.time != null) {
+                HorizontalDivider()
+                Box {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { reminderMenu = true }
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            if (sc.reminder == null) Icons.Outlined.AlarmOff else Icons.Outlined.Alarm,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            sc.reminder?.let { reminderText(res, it) } ?: stringResource(R.string.no_reminder),
+                            modifier = Modifier.padding(start = 16.dp),
+                            color = if (sc.reminder == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    DropdownMenu(expanded = reminderMenu, onDismissRequest = { reminderMenu = false }) {
+                        ReminderMenuItems(sc.reminder) {
+                            reminderMenu = false
+                            if (it != null && sc.reminder == null) ask.reminderSet()
+                            vm.setReminder(it)
+                        }
+                    }
+                }
+                // Say plainly when this reminder can't show, or may be late, with the way to change it.
+                if (sc.reminder != null && !done) {
+                    val status = rememberReminderStatus()
+                    when {
+                        !status.canNotify -> ReminderHint(stringResource(R.string.reminder_hint_off)) {
+                            open(context, Reminders.notificationSettings(context))
+                        }
+                        !status.exact -> ReminderHint(stringResource(R.string.reminder_hint_late)) {
+                            Reminders.exactAlarmSettings(context)?.let { open(context, it) }
+                        }
+                    }
+                }
             }
             HorizontalDivider()
             Row(
@@ -313,6 +392,28 @@ fun DetailSheet(
     }
 
     if (dateSheet) {
-        DateSheet(today = today, current = s.due, onPick = { vm.setDue(it); dateSheet = false }, onDismiss = { dateSheet = false })
+        DateSheet(
+            today = today,
+            current = s.schedule,
+            onChange = { schedule, close ->
+                vm.setSchedule(schedule)
+                if (close) dateSheet = false
+            },
+            onDismiss = { dateSheet = false },
+        )
+    }
+}
+
+/** A short note under the reminder, with a button that opens the setting to fix it. */
+@Composable
+private fun ReminderHint(text: String, onFix: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 52.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        TextButton(onClick = onFix) { Text(stringResource(R.string.turn_on)) }
     }
 }

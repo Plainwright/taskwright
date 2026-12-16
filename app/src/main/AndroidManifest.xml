@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TaskWright asks for no permissions in this version, not even internet access. -->
+<!--
+    TaskWright never asks for internet access. Since 0.0.6 it has what reminders need, and nothing else:
+    - Notifications, asked on Android 13 and newer the first time you set a reminder.
+    - Alarms & reminders, so reminders ring on the minute. Android 9 to 11 don't need it, Android 12 and 13 allow it
+      from the start; on Android 14 and newer TaskWright explains it and offers to open the page, once, the first time
+      you set a reminder. Without it reminders still come, up to about an hour late.
+    - Run at startup, granted when installed and never asked, to set reminders again after the phone restarts.
+-->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".TaskWrightApp"
@@ -85,6 +96,27 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+
+        <!-- Reminders: an alarm ringing, and Complete on a reminder. Only TaskWright sends these. -->
+        <receiver
+            android:name=".reminders.ReminderReceiver"
+            android:exported="false" />
+
+        <!--
+            Sets reminders again after a restart, an update, a clock or time-zone change, or when "Alarms & reminders"
+            is allowed. Not exported: Android itself sends these broadcasts and still reaches it; other apps can't.
+        -->
+        <receiver
+            android:name=".reminders.RescheduleReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Ticks a task off or opens it from a widget row, with nothing on screen. -->
         <activity

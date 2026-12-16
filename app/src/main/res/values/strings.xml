@@ -72,6 +72,100 @@
     <string name="priority_n">Priority %1$d</string>
     <string name="priority_short">P%1$d</string>
 
+    <!-- Times, reminders and repeats -->
+    <string name="time">Time</string>
+    <string name="set_time">Set a time</string>
+    <string name="remove_time">Remove time</string>
+    <string name="none">None</string>
+    <string name="reminder">Reminder</string>
+    <string name="no_reminder">No reminder</string>
+    <string name="reminder_at_time">At the time</string>
+    <plurals name="reminder_minutes">
+        <item quantity="one">%d minute before</item>
+        <item quantity="other">%d minutes before</item>
+    </plurals>
+    <plurals name="reminder_hours">
+        <item quantity="one">%d hour before</item>
+        <item quantity="other">%d hours before</item>
+    </plurals>
+    <plurals name="reminder_days">
+        <item quantity="one">%d day before</item>
+        <item quantity="other">%d days before</item>
+    </plurals>
+    <string name="has_reminder">Reminder set</string>
+    <string name="repeat">Repeat</string>
+    <string name="set_repeat">Set a repeat</string>
+    <string name="remove_repeat">Stop repeating</string>
+    <string name="repeats">Repeats</string>
+    <string name="repeat_never">Doesn\'t repeat</string>
+    <string name="repeat_custom">Custom</string>
+    <string name="repeat_every">Every</string>
+    <string name="fewer">Fewer</string>
+    <string name="more">More</string>
+    <plurals name="repeat_days">
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every %d days</item>
+    </plurals>
+    <plurals name="repeat_weekdays">
+        <item quantity="one">Every weekday</item>
+        <item quantity="other">Every %d weekdays</item>
+    </plurals>
+    <plurals name="repeat_weeks">
+        <item quantity="one">Every week</item>
+        <item quantity="other">Every %d weeks</item>
+    </plurals>
+    <plurals name="repeat_months">
+        <item quantity="one">Every month</item>
+        <item quantity="other">Every %d months</item>
+    </plurals>
+    <plurals name="repeat_years">
+        <item quantity="one">Every year</item>
+        <item quantity="other">Every %d years</item>
+    </plurals>
+    <plurals name="unit_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="unit_weekdays">
+        <item quantity="one">weekday</item>
+        <item quantity="other">weekdays</item>
+    </plurals>
+    <plurals name="unit_weeks">
+        <item quantity="one">week</item>
+        <item quantity="other">weeks</item>
+    </plurals>
+    <plurals name="unit_months">
+        <item quantity="one">month</item>
+        <item quantity="other">months</item>
+    </plurals>
+    <plurals name="unit_years">
+        <item quantity="one">year</item>
+        <item quantity="other">years</item>
+    </plurals>
+    <!-- "Every week on Thursday", "Every year on Dec 10" -->
+    <string name="repeat_on">%1$s on %2$s</string>
+    <!-- "Every month on the 31st" -->
+    <string name="repeat_on_the">%1$s on the %2$s</string>
+    <!-- "Every weekday (Mon–Fri)" -->
+    <string name="repeat_weekdays_long">%1$s (Mon–Fri)</string>
+    <!-- Shown after ticking off a repeating task: "Done. Next: Tomorrow" -->
+    <string name="repeat_next">Done. Next: %1$s</string>
+
+    <!-- Reminder notifications, and what they need -->
+    <string name="complete">Complete</string>
+    <string name="reminders_channel">Reminders</string>
+    <string name="reminders_channel_description">A task\'s reminder, at the time you chose.</string>
+    <string name="notifications_refused_title">Reminders need notifications</string>
+    <string name="notifications_refused_body">Without notifications, TaskWright can\'t show reminders. Your tasks and their times stay as they are, and late ones still show in Today. You can turn notifications on in Settings at any time.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="exact_alarms_title">Ring on the minute?</string>
+    <string name="exact_alarms_body">For reminders to ring at the exact minute, Android asks you to allow “Alarms &amp; reminders” for TaskWright. Without it, reminders still come, but can be up to an hour late.</string>
+    <string name="allow">Allow</string>
+    <string name="not_now">Not now</string>
+    <string name="reminder_hint_off">Notifications are off, so this reminder can\'t show.</string>
+    <string name="reminder_hint_late">This reminder may come up to an hour late.</string>
+    <string name="turn_on">Turn on</string>
+
     <!-- Task rows and actions -->
     <string name="untitled_task">Untitled task</string>
     <string name="mark_done">Mark as done</string>

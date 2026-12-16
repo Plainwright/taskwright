@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.res.Configuration
 import app.plainwright.task.data.Settings
 import app.plainwright.task.data.TaskDatabase
+import app.plainwright.task.reminders.Reminders
 import app.plainwright.task.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +16,7 @@ class TaskWrightApp : Application() {
     val database: TaskDatabase by lazy { TaskDatabase.create(this) }
     val settings: Settings by lazy { Settings(this) }
 
-    /** Work that outlives any one screen, such as keeping home-screen widgets up to date. */
+    /** Work that outlives any one screen, such as keeping home-screen widgets and reminders up to date. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var nightMode = 0
@@ -24,6 +25,7 @@ class TaskWrightApp : Application() {
         super.onCreate()
         nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         Widgets.follow(this)
+        Reminders.follow(this)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
