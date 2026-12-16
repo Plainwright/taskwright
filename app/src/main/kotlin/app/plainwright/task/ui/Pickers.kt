@@ -56,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -75,7 +76,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -252,15 +255,23 @@ fun DateSheet(
 private fun suggestedTime(due: Long?, today: LocalDate, nowMinute: Int): Int =
     if (due == null || due == today.toEpochDay()) minOf((nowMinute / 60 + 1) * 60, 23 * 60) else 9 * 60
 
-/** Android's clock face for picking a time, in 12 or 24 hours as the phone is set. */
+/**
+ * Android's clock face for picking a time, in 12 or 24 hours as the phone is set. On a short window, such as a phone
+ * turned sideways, the typed-in time is used instead, and the content scrolls so OK and Cancel always stay reachable.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     val state = rememberTimePickerState(initialHour = initial / 60, initialMinute = initial % 60, is24Hour = is24Hour())
+    val tall = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } >= 560.dp
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.set_time)) },
-        text = { TimePicker(state = state) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (tall) TimePicker(state = state) else TimeInput(state = state)
+            }
+        },
         confirmButton = { TextButton(onClick = { onPick(state.hour * 60 + state.minute) }) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

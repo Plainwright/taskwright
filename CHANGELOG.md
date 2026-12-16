@@ -3,6 +3,22 @@
 Everything added, changed or removed in TaskWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.7] - 2026-12-16
+
+Small fixes to 0.0.6. No new features.
+
+### Fixed
+- Upcoming: the month above the week strip uses all the room up to the arrows, so long months like "December 2026"
+  show in full instead of being cut short.
+- The time picker switches to typing in the time when the window is short, such as a phone turned sideways or a
+  large font size, and its content scrolls, so OK and Cancel are always reachable.
+- Completing, rescheduling, moving, trashing, restoring or deleting a thousand or more tasks at once no longer
+  crashes on Android 9 to 11, which limit how many tasks one database query can name. The tasks are changed a few
+  hundred at a time, all in one go.
+
+### Permissions
+- No change since 0.0.6.
+
 ## [0.0.6] - 2026-12-16
 
 Times, reminders and repeating tasks: a task can be due at a time, remind you then or a while before, and come back
