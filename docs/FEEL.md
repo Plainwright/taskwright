@@ -90,4 +90,6 @@ These are familiar and free in those apps, and planned for later TaskWright vers
   time you set a reminder.
 - **0.0.7:** fixes: the full month name above the Upcoming strip, a typed-in time picker on short screens, and
   changing a thousand or more tasks at once on Android 9 to 11. No change to permissions.
+- **0.1.0:** the first test release, with the same features as 0.0.7: the release APK is signed with Plainwright's
+  own key and comes with a SHA-256 checksum, and the store listing is in `fastlane/`. No change to permissions.
 - **Later:** see "Not yet" above, plus a backup file and import from Todoist and TickTick exports.
