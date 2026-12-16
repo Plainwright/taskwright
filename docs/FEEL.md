@@ -4,12 +4,10 @@ TaskWright replaces Todoist and TickTick for people who want a plain to-do list:
 and which matter most. People who switch should feel at home on day one: the buttons sit where their thumbs expect
 them and every action works the way they already know.
 
-This page is written **clean-room**. Versions 0.0.3 and 0.0.5 were checked against a set of screenshots of Todoist on
-Android (December 2026), taken by us as a normal user; for 0.0.5 every screenshot was gone through twice more, and the
-home-screen widget, sharing and app-icon shortcuts come from general use of both apps. This page describes behaviour,
-layout and where buttons sit, in our own words. No code, artwork, icons, illustrations or text was copied from them,
-and nothing here may be. TaskWright writes its own code, draws its own icons, uses its own colours, and words things
-in its own voice. The screenshots are not kept in this repository.
+This page is written **clean-room**. It describes how Todoist and TickTick behave, where their buttons sit and how
+their screens are laid out, as anyone who uses them sees it, in our own words. No code, artwork, icons, illustrations
+or text was copied from them, and nothing here may be. TaskWright writes its own code, draws its own icons, uses its
+own colours, and words things in its own voice.
 
 ## What people already know (keep it)
 
@@ -74,11 +72,11 @@ These are familiar and free in those apps, and planned for later TaskWright vers
 
 - **0.0.2:** tasks saved on the phone, Inbox and your own lists with colours, quick add, Today, Upcoming, Completed,
   task details with sub-tasks, swipe and long-press actions, sort, search, Trash. No permissions.
-- **0.0.3:** checked against real screenshots: bottom bar, Display sheet, Upcoming week strip, task sheet,
+- **0.0.3:** checked against how Todoist works: bottom bar, Display sheet, Upcoming week strip, task sheet,
   Priority 1 to 4, the date sheet with a calendar, Browse and Search pages. No permissions.
 - **0.0.4:** fixes from daily use: dates move on at midnight, Back goes to Today before leaving, the Upcoming strip
   follows the list, firmer swipes, and clearer screen-reader labels. No permissions.
 - **0.0.5:** widgets and sharing: a task widget and an add widget, sharing tasks and pages out and text in,
-  app-icon shortcuts; checked against the screenshots again for the Today date icon, the description line on cards,
+  app-icon shortcuts; checked against Todoist again for the Today date icon, the description line on cards,
   the quick add chip row, and Search keeping the bottom bar. No permissions.
 - **Later:** see "Not yet" above, plus a backup file and import from Todoist and TickTick exports.
