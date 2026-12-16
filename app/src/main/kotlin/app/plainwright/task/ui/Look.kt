@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -45,10 +46,17 @@ import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.DueLabel
 import app.plainwright.task.model.DueTone
+import app.plainwright.task.model.Repeat
+import app.plainwright.task.model.RepeatUnit
+import app.plainwright.task.model.dueLabel
 import app.plainwright.task.model.dueTone
+import app.plainwright.task.model.isLate
 import app.plainwright.task.model.Priority
+import app.plainwright.task.model.timeText
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** A list colour: one strong shade that reads on both the light and the dark background. */
 data class ListColor(@param:StringRes val name: Int, val color: Color)
@@ -98,6 +106,77 @@ fun dueColor(due: Long, today: LocalDate): Color = when (dueTone(due, today)) {
 
 /** Late dates are shown in red, like the apps people know. */
 val OverdueRed = Color(0xFFDC2626)
+
+/** A task's date colour, red too once its time has passed today. */
+@Composable
+fun scheduleColor(due: Long, time: Int?, today: LocalDate): Color =
+    if (isLate(due, time, today, LocalMinute.current)) OverdueRed else dueColor(due, today)
+
+/** Whether the phone shows times as 21:05 rather than 9:05 PM. */
+@Composable
+fun is24Hour(): Boolean = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+
+/** A clock time the way the phone shows times. */
+@Composable
+fun timeText(minutes: Int): String = timeText(minutes, is24Hour())
+
+/** A task's date and time, such as "Today 9:00" or "Fri 14:30"; with [showDate] false, just the time. */
+@Composable
+fun whenText(due: Long, time: Int?, today: LocalDate, showDate: Boolean = true): String =
+    whenText(LocalResources.current, due, time, today, is24Hour(), showDate)
+
+fun whenText(res: Resources, due: Long, time: Int?, today: LocalDate, is24Hour: Boolean, showDate: Boolean = true): String {
+    val date = if (showDate) dueText(res, dueLabel(LocalDate.ofEpochDay(due), today)) else null
+    val clock = time?.let { timeText(it, is24Hour) }
+    return listOfNotNull(date, clock).joinToString(" ")
+}
+
+/** How often a task repeats, short, for cards: "Every week", "Every 2 months". */
+fun repeatText(res: Resources, repeat: Repeat): String = when (repeat.unit) {
+    RepeatUnit.DAY -> res.getQuantityString(R.plurals.repeat_days, repeat.every, repeat.every)
+    RepeatUnit.WEEKDAY -> res.getQuantityString(R.plurals.repeat_weekdays, repeat.every, repeat.every)
+    RepeatUnit.WEEK -> res.getQuantityString(R.plurals.repeat_weeks, repeat.every, repeat.every)
+    RepeatUnit.MONTH -> res.getQuantityString(R.plurals.repeat_months, repeat.every, repeat.every)
+    RepeatUnit.YEAR -> res.getQuantityString(R.plurals.repeat_years, repeat.every, repeat.every)
+}
+
+/**
+ * How often a task repeats and on which day, for the task sheet: "Every week on Thursday", "Every month on the 31st",
+ * "Every year on Dec 10". [date] is the task's date.
+ */
+fun repeatLongText(res: Resources, repeat: Repeat, date: LocalDate): String {
+    val often = repeatText(res, repeat)
+    return when (repeat.unit) {
+        RepeatUnit.DAY -> often
+        RepeatUnit.WEEKDAY -> res.getString(R.string.repeat_weekdays_long, often)
+        RepeatUnit.WEEK -> res.getString(R.string.repeat_on, often, date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()))
+        RepeatUnit.MONTH -> res.getString(R.string.repeat_on_the, often, ordinal(repeat.anchorDay))
+        RepeatUnit.YEAR -> res.getString(
+            R.string.repeat_on,
+            often,
+            date.withDayOfMonth(minOf(repeat.anchorDay, date.lengthOfMonth())).format(shortDate),
+        )
+    }
+}
+
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st, 22nd, 31st. */
+fun ordinal(n: Int): String {
+    val suffix = if (n % 100 in 11..13) "th" else when (n % 10) {
+        1 -> "st"
+        2 -> "nd"
+        3 -> "rd"
+        else -> "th"
+    }
+    return "$n$suffix"
+}
+
+/** When a reminder shows: "At the time", "15 minutes before", "1 hour before", "1 day before". */
+fun reminderText(res: Resources, minutes: Int): String = when {
+    minutes == 0 -> res.getString(R.string.reminder_at_time)
+    minutes % (24 * 60) == 0 -> res.getQuantityString(R.plurals.reminder_days, minutes / (24 * 60), minutes / (24 * 60))
+    minutes % 60 == 0 -> res.getQuantityString(R.plurals.reminder_hours, minutes / 60, minutes / 60)
+    else -> res.getQuantityString(R.plurals.reminder_minutes, minutes, minutes)
+}
 
 @Composable
 fun listName(list: TaskList?): String = when {

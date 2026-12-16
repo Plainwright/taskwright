@@ -106,10 +106,15 @@ import app.plainwright.task.R
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Priority
+import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.Subtasks
 import app.plainwright.task.model.busyDays
+import app.plainwright.task.model.completed
 import app.plainwright.task.model.completedView
+import app.plainwright.task.model.dueLabel
 import app.plainwright.task.model.isCompleted
+import app.plainwright.task.model.repeats
+import app.plainwright.task.model.schedule
 import app.plainwright.task.model.listView
 import app.plainwright.task.model.todayView
 import app.plainwright.task.model.upcomingView
@@ -211,11 +216,20 @@ fun HomeScreen(
     }
 
     fun toggle(task: Task) {
-        if (task.isCompleted) {
-            vm.setCompleted(setOf(task.id), false)
-        } else {
-            vm.setCompleted(setOf(task.id), true)
-            announce(res.getString(R.string.task_completed)) { vm.setCompleted(setOf(task.id), false) }
+        when {
+            task.isCompleted -> vm.reopen(setOf(task.id))
+            task.repeats -> {
+                // A repeating task moves on to its next date; Undo puts it back where it was.
+                vm.complete(setOf(task.id))
+                val next = task.completed(System.currentTimeMillis()).due ?: return
+                announce(res.getString(R.string.repeat_next, dueText(res, dueLabel(LocalDate.ofEpochDay(next), today)))) {
+                    vm.putBack(listOf(task))
+                }
+            }
+            else -> {
+                vm.complete(setOf(task.id))
+                announce(res.getString(R.string.task_completed)) { vm.reopen(setOf(task.id)) }
+            }
         }
     }
 
@@ -472,7 +486,7 @@ fun HomeScreen(
                 else -> null
             },
             initialListId = currentListId?.takeIf { it in listsById } ?: TaskList.INBOX_ID,
-            onAdd = { t, notes, due, priority, listId -> vm.addTask(t, notes, due, priority, listId) },
+            onAdd = { t, notes, schedule, priority, listId -> vm.addTask(t, notes, schedule, priority, listId) },
             onDismiss = { adding = false },
         )
     }
@@ -491,8 +505,11 @@ fun HomeScreen(
     if (scheduled != null) {
         DateSheet(
             today = today,
-            current = scheduled.due,
-            onPick = { vm.setDue(setOf(scheduled.id), it); scheduleFor = null },
+            current = scheduled.schedule,
+            onChange = { schedule, close ->
+                vm.setSchedule(scheduled.id, schedule)
+                if (close) scheduleFor = null
+            },
             onDismiss = { scheduleFor = null },
         )
     }
@@ -501,18 +518,18 @@ fun HomeScreen(
         val before = tv?.overdue.orEmpty()
         DateSheet(
             today = today,
-            current = null,
-            onPick = { due ->
+            current = Schedule(),
+            onChange = { schedule, _ ->
                 rescheduleOverdue = false
                 if (before.isNotEmpty()) {
-                    vm.setDue(before.map { it.id }.toSet(), due)
-                    // Undo puts each task back on the day it had.
-                    announce(res.getQuantityString(R.plurals.rescheduled, before.size, before.size)) {
-                        before.groupBy { it.due }.forEach { (d, group) -> vm.setDue(group.map { it.id }.toSet(), d) }
-                    }
+                    // Each task keeps its own time; only the day changes.
+                    vm.setDue(before.map { it.id }.toSet(), schedule.due)
+                    // Undo puts each task back on the day it had, with its repeat as it was.
+                    announce(res.getQuantityString(R.plurals.rescheduled, before.size, before.size)) { vm.putBack(before) }
                 }
             },
             onDismiss = { rescheduleOverdue = false },
+            extras = false,
         )
     }
 
@@ -529,7 +546,7 @@ fun HomeScreen(
             onShare = {
                 actionsFor = null
                 shareTask(
-                    context, today, acting.title, acting.notes, acting.due, acting.priority,
+                    context, today, acting.title, acting.notes, acting.schedule, acting.priority,
                     Subtasks.parse(acting.subtasks), acting.isCompleted,
                 )
             },

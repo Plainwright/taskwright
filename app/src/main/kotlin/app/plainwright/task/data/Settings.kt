@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import app.plainwright.task.model.TaskSort
 
-/** How lists are sorted, remembered between visits. */
+/** How lists are sorted and what's been asked already, remembered between visits. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -16,8 +16,20 @@ class Settings(context: Context) {
         get() = prefs.getBoolean(SHOW_COMPLETED, false)
         set(value) = prefs.edit { putBoolean(SHOW_COMPLETED, value) }
 
+    /** True once TaskWright has asked to show notifications, the first time a reminder was set. Never asked twice. */
+    var askedNotifications: Boolean
+        get() = prefs.getBoolean(ASKED_NOTIFICATIONS, false)
+        set(value) = prefs.edit { putBoolean(ASKED_NOTIFICATIONS, value) }
+
+    /** True once TaskWright has explained "Alarms & reminders" and offered to open it. Never asked twice. */
+    var askedExactAlarms: Boolean
+        get() = prefs.getBoolean(ASKED_EXACT_ALARMS, false)
+        set(value) = prefs.edit { putBoolean(ASKED_EXACT_ALARMS, value) }
+
     private companion object {
         const val SORT = "sort"
         const val SHOW_COMPLETED = "show_completed"
+        const val ASKED_NOTIFICATIONS = "asked_notifications"
+        const val ASKED_EXACT_ALARMS = "asked_exact_alarms"
     }
 }

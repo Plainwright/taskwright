@@ -4,6 +4,10 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import app.plainwright.task.model.Schedule
+import app.plainwright.task.model.completed
+import app.plainwright.task.model.schedule
+import app.plainwright.task.model.withSchedule
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -28,14 +32,60 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     fun observe(id: String): Flow<Task?>
 
+    @Query("SELECT * FROM tasks WHERE id IN (:ids)")
+    suspend fun getMany(ids: List<String>): List<Task>
+
     @Upsert
     suspend fun upsert(task: Task)
+
+    @Upsert
+    suspend fun upsertAll(tasks: List<Task>)
 
     @Query("UPDATE tasks SET completedAt = :at, updatedAt = :now WHERE id IN (:ids)")
     suspend fun setCompleted(ids: List<String>, at: Long?, now: Long)
 
-    @Query("UPDATE tasks SET due = :due, updatedAt = :now WHERE id IN (:ids)")
-    suspend fun setDue(ids: List<String>, due: Long?, now: Long)
+    /**
+     * Ticks tasks off. Repeating tasks move to their next date instead of being finished. Returns the tasks as they
+     * were, for Undo; tasks already done or in the Trash are left alone.
+     */
+    @Transaction
+    suspend fun complete(ids: List<String>, now: Long): List<Task> {
+        val before = getMany(ids).filter { it.completedAt == null && it.deletedAt == null }
+        upsertAll(before.map { it.completed(now) })
+        return before
+    }
+
+    /** Moves tasks to [due], keeping their times; a repeat counts from the new day. No day clears time and repeat. */
+    @Transaction
+    suspend fun setDue(ids: List<String>, due: Long?, now: Long) {
+        upsertAll(getMany(ids).map { it.withSchedule(it.schedule.withDate(due)).copy(updatedAt = now) })
+    }
+
+    /** Sets a task's day, time, reminder and repeat at once. */
+    @Transaction
+    suspend fun setSchedule(id: String, schedule: Schedule, now: Long) {
+        val task = get(id) ?: return
+        upsert(task.withSchedule(schedule).copy(updatedAt = now))
+    }
+
+    /** Undo: puts back each task's day, time, reminder, repeat, sub-tasks and done state as they were in [before]. */
+    @Transaction
+    suspend fun putBack(before: List<Task>, now: Long) {
+        val stored = getMany(before.map { it.id }).associateBy { it.id }
+        upsertAll(
+            before.mapNotNull { old ->
+                stored[old.id]?.copy(
+                    due = old.due,
+                    dueTime = old.dueTime,
+                    reminder = old.reminder,
+                    repeatRule = old.repeatRule,
+                    subtasks = old.subtasks,
+                    completedAt = old.completedAt,
+                    updatedAt = now,
+                )
+            },
+        )
+    }
 
     @Query("UPDATE tasks SET priority = :priority, updatedAt = :now WHERE id IN (:ids)")
     suspend fun setPriority(ids: List<String>, priority: Int, now: Long)

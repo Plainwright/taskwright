@@ -28,4 +28,10 @@ class SubtasksTest {
         assertEquals(1 to 3, Subtasks.progress("[x] a\n[ ] b\n[ ] c"))
         assertEquals(0 to 0, Subtasks.progress(""))
     }
+
+    @Test
+    fun untickingAllStartsAfresh() {
+        assertEquals("[ ] Paint\n[ ] Tape", Subtasks.untickAll("[x] Paint\n[ ] Tape"))
+        assertEquals("", Subtasks.untickAll(""))
+    }
 }

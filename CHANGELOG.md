@@ -3,6 +3,56 @@
 Everything added, changed or removed in TaskWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.0.6] - 2026-12-16
+
+Times, reminders and repeating tasks: a task can be due at a time, remind you then or a while before, and come back
+every day, weekday, week, month or year.
+
+### Added
+- A time on a task's date. Pick it in the date sheet, from quick add, a swipe, a long-press or the task sheet. Cards
+  show it next to the date ("Tomorrow 9:00"), or on its own under the day headings in Today and Upcoming. Times follow
+  the phone's 12- or 24-hour clock and turn red once they've passed.
+- Reminders. Giving a task a time adds a reminder at that time; make it 5, 10, 15 or 30 minutes, 1 or 2 hours or a day
+  before, or turn it off, in the date sheet or the task sheet. A small alarm mark shows on the card. The reminder
+  shows the task's name, when it's due and its list: tap it to open the task, or tap Complete to tick it off without
+  opening TaskWright.
+- Reminders still ring after the phone restarts, after TaskWright is updated, and when you change the clock or travel
+  to another time zone: a task at 9:00 rings at 9:00 on the phone's clock, wherever you are. A reminder missed while
+  the phone was off shows when it's back on, if it's less than a day old.
+- Completing a task, moving it to the Trash or giving it another time takes its reminder away, including one already
+  on screen.
+- Repeating tasks: every day, every weekday (Monday to Friday), every week, month or year on the task's day, or every
+  so many days, weekdays, weeks, months or years. Completing one moves it to its next date with its sub-tasks unticked,
+  and Undo puts it back. A late one skips the dates it missed, so its next date is always after today. A task on the
+  31st moves to the last day of shorter months and back to the 31st after; one on February 29 is on the 28th in other
+  years. A repeat mark shows next to the date on cards, and the task sheet says how it repeats ("Every month on the
+  31st").
+- The task widget shows times and the repeat mark, turns a time red once it has passed, and ticking a repeating task
+  there moves it to its next date, as in the app.
+- Sharing a task includes its time and how it repeats; sharing a page includes the times.
+
+### Changed
+- The date sheet has Time, Reminder and Repeat between the quick choices and the calendar. Picking one of those keeps
+  the sheet open; picking a day closes it, as before.
+- Today and each day in Upcoming list tasks with a time first, in time order, then the rest, most important first.
+  Sorting a list by due date puts earlier times first within a day.
+- Moving a repeating task to another day makes it repeat from that day. "No date" removes the time, reminder and
+  repeat too.
+- Reschedule in Today moves late tasks to a new day and keeps each one's time.
+
+### Permissions
+- **Notifications**, on Android 13 and newer: asked the first time you set a reminder, and never again. If you say no,
+  TaskWright says plainly what that means: your tasks keep their times and late ones still show in Today, and the
+  task sheet offers Turn on, which opens Android's notification settings. On Android 9 to 12, notifications are
+  allowed unless you turn them off.
+- **Alarms & reminders**, so reminders ring on the minute: not needed on Android 9 to 11, and allowed from the start on
+  Android 12 and 13. On Android 14 and newer, the first time you set a reminder (after notifications), TaskWright
+  explains it once and offers to open the page where you allow it. Without it, reminders still come, up to about an
+  hour late, and the task sheet says so.
+- **Run at startup**: granted when TaskWright is installed and never asked. It lets TaskWright set reminders again
+  after the phone restarts.
+- Still no internet access, no ads and no account.
+
 ## [0.0.5] - 2026-12-11
 
 Widgets and sharing: TaskWright on the home screen, and tasks in and out of other apps through Android's share

@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +53,7 @@ import app.plainwright.task.ui.LocalToday
 import app.plainwright.task.ui.TodayIcon
 import app.plainwright.task.ui.Views
 import app.plainwright.task.ui.listName
-import app.plainwright.task.ui.rememberToday
+import app.plainwright.task.ui.ProvideClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,7 +75,7 @@ class WidgetConfigActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             PlainwrightTheme(accent = TaskIndigo, onAccent = Color.White) {
-                CompositionLocalProvider(LocalToday provides rememberToday()) {
+                ProvideClock {
                     val lists by app.database.tasks().observeLists().collectAsStateWithLifecycle(emptyList())
                     ChooseScreen(
                         current = current,

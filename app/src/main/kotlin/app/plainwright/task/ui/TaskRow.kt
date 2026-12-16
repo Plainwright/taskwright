@@ -14,8 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
@@ -38,15 +41,15 @@ import app.plainwright.task.R
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Subtasks
-import app.plainwright.task.model.dueLabel
 import app.plainwright.task.model.isCompleted
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /**
  * One task on its card. Swipe right to complete it, swipe left to pick a new date, long-press for the other actions.
- * Under the title: the start of the description in grey, then the date in its colour, sub-task progress, and on the
- * right the list it belongs to, when [showList] (Today, Upcoming, search).
+ * Under the title: the start of the description in grey, then the date and time in their colour (only the time where
+ * the heading names the day, [showDue] false), marks for a reminder and a repeat, sub-task progress, and on the right
+ * the list it belongs to, when [showList] (Today, Upcoming, search).
  */
 @Composable
 fun TaskRow(
@@ -143,8 +146,10 @@ private fun RowContent(
             }
             val (doneSubs, allSubs) = Subtasks.progress(task.subtasks)
             val due = task.due
-            val showDueHere = showDue && due != null
-            val hasMeta = showDueHere || allSubs > 0
+            // Where the heading already says the day, a time is still worth showing, and the repeat mark.
+            val showWhen = due != null && (showDue || task.dueTime != null)
+            val repeats = due != null && task.repeatRule != null
+            val hasMeta = showWhen || repeats || allSubs > 0
             if (hasMeta || showList) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -155,9 +160,21 @@ private fun RowContent(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (showDueHere) {
-                            val c = if (done) muted else dueColor(due, today)
-                            Meta(Icons.Outlined.CalendarMonth, dueText(dueLabel(LocalDate.ofEpochDay(due), today)), c)
+                        if (due != null && (showWhen || repeats)) {
+                            val c = if (done) muted else scheduleColor(due, task.dueTime, today)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (showWhen) {
+                                    Meta(
+                                        if (showDue) Icons.Outlined.CalendarMonth else Icons.Outlined.Schedule,
+                                        whenText(due, task.dueTime, today, showDate = showDue),
+                                        c,
+                                    )
+                                }
+                                if (task.reminder != null && task.dueTime != null && !done) {
+                                    Mark(Icons.Outlined.Alarm, stringResource(R.string.has_reminder), c)
+                                }
+                                if (repeats) Mark(Icons.Outlined.Repeat, stringResource(R.string.repeats), c)
+                            }
                         }
                         if (allSubs > 0) Meta(Icons.Outlined.Checklist, "$doneSubs/$allSubs", muted)
                     }
@@ -196,6 +213,12 @@ fun ListMark(list: TaskList?, modifier: Modifier = Modifier, big: Boolean = fals
         fontWeight = FontWeight.Bold,
         color = if (list == null || list.isInbox) MaterialTheme.colorScheme.primary else ListColors.of(list.color),
     )
+}
+
+/** A small mark after the date, such as the repeat arrows, read out by its [name]. */
+@Composable
+private fun Mark(icon: ImageVector, name: String, color: Color) {
+    Icon(icon, contentDescription = name, tint = color, modifier = Modifier.padding(start = 3.dp).size(13.dp))
 }
 
 @Composable

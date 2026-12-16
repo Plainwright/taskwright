@@ -17,7 +17,7 @@ import app.plainwright.task.TaskWrightApp
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.TaskSort
-import app.plainwright.task.model.millisUntilTomorrow
+import app.plainwright.task.model.nextWidgetChange
 import app.plainwright.task.model.today
 import app.plainwright.task.model.widgetTasks
 import app.plainwright.task.ui.Views
@@ -30,7 +30,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Keeps the task widgets on the home screen up to date: whenever a task or list changes, when the day changes at
- * midnight, and when the clock, time zone or language changes. Each widget shows Today or one list.
+ * midnight, when a task's time passes today (so it turns red), and when the clock, time zone or language changes.
+ * Each widget shows Today or one list.
  * Anything here that reads tasks blocks: call it off the main thread.
  */
 object Widgets {
@@ -74,7 +75,7 @@ object Widgets {
         // The collection APIs that replace these need Android 12; these still work on every version TaskWright runs on.
         @Suppress("DEPRECATION")
         manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
-        scheduleMidnight(context)
+        scheduleNextChange(context, tasks)
     }
 
     /** What one widget shows, worked out from the tasks and lists as they are now. */
@@ -154,13 +155,13 @@ object Widgets {
     }
 
     /**
-     * Wakes the widgets just after midnight, so Today moves on. The alarm is inexact and doesn't wake the phone:
-     * it needs no permission, and if the phone is asleep the widgets catch up as soon as it wakes.
+     * Wakes the widgets just after midnight, so Today moves on, or sooner when a task's time passes today, so it turns
+     * red. The alarm is inexact and doesn't wake the phone: it needs no permission, and if the phone is asleep the
+     * widgets catch up as soon as it wakes.
      */
-    private fun scheduleMidnight(context: Context) {
+    private fun scheduleNextChange(context: Context, tasks: List<Task>) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-        val now = System.currentTimeMillis()
-        alarms.set(AlarmManager.RTC, now + millisUntilTomorrow(now) + 1_000, dayChanged(context))
+        alarms.set(AlarmManager.RTC, nextWidgetChange(tasks, System.currentTimeMillis()) + 1_000, dayChanged(context))
     }
 
     fun cancelMidnight(context: Context) {

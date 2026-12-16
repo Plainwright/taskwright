@@ -9,7 +9,8 @@ import app.plainwright.task.TaskWrightApp
 import kotlinx.coroutines.launch
 
 /**
- * What a tap on a widget row does, with nothing on screen: tick the task off, or open it in TaskWright.
+ * What a tap on a widget row does, with nothing on screen: tick the task off (or move a repeating one to its next
+ * date), or open it in TaskWright.
  * A widget row can only start one kind of thing, so both go through here.
  */
 class WidgetActionActivity : Activity() {
@@ -19,10 +20,8 @@ class WidgetActionActivity : Activity() {
         when (intent?.action) {
             ACTION_COMPLETE -> if (taskId != null) {
                 val app = application as TaskWrightApp
-                app.scope.launch {
-                    val now = System.currentTimeMillis()
-                    app.database.tasks().setCompleted(listOf(taskId), now, now)
-                }
+                // A repeating task moves on to its next date, as it does in the app; its reminder follows.
+                app.scope.launch { app.database.tasks().complete(listOf(taskId), System.currentTimeMillis()) }
                 // The widget redraws itself when the task changes.
                 Widgets.follow(app)
             }

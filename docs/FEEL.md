@@ -24,6 +24,10 @@ own colours, and words things in its own voice.
 | Quick add is a small sheet over the keyboard: a title line with an example as the hint, then **one row of chips**, the list first and then the date, with a rounded send button at the end of that row | Todoist | Same row: list, Date, Priority, then send. A description line sits under the title. In Today the date starts on Today; in a list, the list is already picked. | 0.0.5 (sheet since 0.0.3) |
 | After adding, the box stays open for the next task | Todoist | Same. | 0.0.2 |
 | Picking a date: quick choices first (Today, Tomorrow, This weekend, Next week, No date), each with the day it means, then a calendar | both | Same sheet everywhere: quick add, swipe, long-press and the task sheet. | 0.0.3 |
+| The date sheet also holds a **time** and a **repeat** for the task | both | Time, Reminder and Repeat sit between the quick choices and the calendar; picking one keeps the sheet open, picking a day closes it. | 0.0.6 |
+| A task can have a **time** on its date, shown next to the date on its card ("Tomorrow 9:00"); in a day's list, tasks with a time come first, in time order | both | Same. Times follow the phone's 12- or 24-hour clock and turn red once they've passed. | 0.0.6 |
+| A **reminder** at the task's time, or a while before; tap it to open the task, or tick the task off right from the reminder | both | Giving a task a time adds a reminder at that time; make it 5 minutes to a day before, or none. The reminder has a Complete button, and a small alarm mark sits on the card. | 0.0.6 |
+| **Repeating tasks**: every day, weekday, week, month or year, or every few of those; ticking one off moves it to its next date, and a small repeat mark sits next to the date | both | Same choices. A late one skips the dates it missed; its sub-tasks untick for next time; the 31st becomes the month's last day in shorter months. | 0.0.6 |
 | Four priorities called **Priority 1** (red flag) to **Priority 4** (no colour), Priority 4 being the normal one | Todoist | Same names and colours; chips say P1, P2, P3. | 0.0.3 (colours since 0.0.2) |
 | The round circle takes the priority colour; tap it to complete, with **Undo** at the bottom | both | Same. | 0.0.2 |
 | Tasks sit on soft cards. Under the title: the **start of the description in grey**, on one line; then the date (green for today, orange for tomorrow, purple for later this week, red when late), sub-task progress such as 0/2, and on the right the list it belongs to | Todoist | Same arrangement and colours. | 0.0.5 (description line; the rest since 0.0.3) |
@@ -48,7 +52,8 @@ These are the parts of those apps that TaskWright removes on purpose:
 
 - Sign-up and an onboarding questionnaire (your name, a photo, how you manage tasks today) before the first task.
   TaskWright opens straight on Today.
-- Asking to turn on morning and evening notifications and a daily e-mail during setup. TaskWright asks for nothing.
+- Asking to turn on morning and evening notifications and a daily e-mail during setup. TaskWright asks for nothing
+  until you set your first reminder, and then only for what reminders need.
 - "Try Pro" banners, a free-trial pop-up, and Pro badges on layouts, deadlines, locations, reminders, themes and app
   icons. Everything TaskWright has is free.
 - An intro video, a getting-started project full of sample tasks, a floating help button, and help pages that open in
@@ -65,7 +70,8 @@ These are familiar and free in those apps, and planned for later TaskWright vers
 
 - Sections inside a list (with their own count and a way to fold them), and dragging tasks into your own order.
 - Board and calendar layouts, and a few-days-at-a-time layout for Upcoming.
-- Due times and reminders (the first version to ask for the Notifications permission), and repeating tasks.
+- Snoozing a reminder, more than one reminder on a task, and repeats on several days of the week (every Monday
+  and Thursday).
 - Labels and filters, comments on a task, and typing dates in the title ("tomorrow").
 
 ## Versions
@@ -79,4 +85,7 @@ These are familiar and free in those apps, and planned for later TaskWright vers
 - **0.0.5:** widgets and sharing: a task widget and an add widget, sharing tasks and pages out and text in,
   app-icon shortcuts; checked against Todoist again for the Today date icon, the description line on cards,
   the quick add chip row, and Search keeping the bottom bar. No permissions.
+- **0.0.6:** times, reminders and repeating tasks, in the task sheet, cards, Today, Upcoming and the widget. Asks for
+  notifications (Android 13 and newer) and, on Android 14 and newer, offers Alarms & reminders, both only the first
+  time you set a reminder.
 - **Later:** see "Not yet" above, plus a backup file and import from Todoist and TickTick exports.

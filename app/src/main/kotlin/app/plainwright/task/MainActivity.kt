@@ -7,7 +7,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,11 +22,11 @@ import app.plainwright.task.ui.DetailSheet
 import app.plainwright.task.ui.DetailViewModel
 import app.plainwright.task.ui.HomeMessage
 import app.plainwright.task.ui.HomeScreen
-import app.plainwright.task.ui.LocalToday
 import app.plainwright.task.ui.TasksViewModel
 import app.plainwright.task.ui.TrashScreen
 import app.plainwright.task.ui.Views
-import app.plainwright.task.ui.rememberToday
+import app.plainwright.task.ui.ProvideClock
+import app.plainwright.task.ui.ReminderAskHost
 
 /** TaskWright's colour: indigo, with white text on top of it. */
 val TaskIndigo = Color(0xFF4F46E5)
@@ -50,7 +49,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             PlainwrightTheme(accent = TaskIndigo, onAccent = Color.White) {
-                CompositionLocalProvider(LocalToday provides rememberToday()) { App() }
+                ProvideClock { ReminderAskHost { App() } }
             }
         }
     }

@@ -1,5 +1,6 @@
 package app.plainwright.task.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,22 +21,31 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Weekend
 import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -46,12 +56,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -60,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -69,8 +85,11 @@ import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Priority
 import app.plainwright.task.model.QuickDates
+import app.plainwright.task.model.ReminderTimes
+import app.plainwright.task.model.Repeat
+import app.plainwright.task.model.RepeatUnit
+import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.TaskSort
-import app.plainwright.task.model.dueLabel
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -101,42 +120,265 @@ private fun choiceDay(day: LocalDate, today: LocalDate): String =
     day.format(DateTimeFormatter.ofPattern(if (day.isBefore(today.plusDays(7))) "EEE" else "EEE MMM d"))
 
 /**
- * Picking a date, the same everywhere: the current date at the top, quick choices with the day each means,
- * then a month calendar. Tapping a choice or a day picks it and closes the sheet.
+ * Picking a date, the same everywhere: the current date at the top, quick choices with the day each means, then a
+ * time, a reminder and a repeat, then a month calendar. Tapping a choice or a day picks it and closes the sheet;
+ * the time, reminder and repeat apply as they're picked and the sheet stays open. Each change goes to [onChange],
+ * with `close` true when the sheet should close. Without [extras] (moving several tasks at once) only the date is
+ * offered.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateSheet(today: LocalDate, current: Long?, onPick: (Long?) -> Unit, onDismiss: () -> Unit) {
-    val calendar = rememberDatePickerState(initialSelectedDateMillis = current?.let { it * DAY_MS })
+fun DateSheet(
+    today: LocalDate,
+    current: Schedule,
+    onChange: (schedule: Schedule, close: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    extras: Boolean = true,
+) {
+    val res = LocalResources.current
+    val ask = LocalReminderAsk.current
+    val latest by rememberUpdatedState(current)
+    val emit by rememberUpdatedState(onChange)
+    fun change(next: Schedule, close: Boolean) {
+        // The first time a task gets a reminder, ask for what reminders need.
+        if (next.reminder != null && latest.reminder == null) ask.reminderSet()
+        emit(next, close)
+    }
+    var timeDialog by rememberSaveable { mutableStateOf(false) }
+    var repeatDialog by rememberSaveable { mutableStateOf(false) }
+    var reminderMenu by remember { mutableStateOf(false) }
+    val due = current.due
+    val calendar = rememberDatePickerState(initialSelectedDateMillis = due?.let { it * DAY_MS })
     LaunchedEffect(calendar) {
         val picked = snapshotFlow { calendar.selectedDateMillis }.drop(1).first { it != null }
-        if (picked != null) onPick(Math.floorDiv(picked, DAY_MS))
+        if (picked != null) change(latest.withDate(Math.floorDiv(picked, DAY_MS)), true)
     }
+    val clear = ListItemDefaults.colors(containerColor = Color.Transparent)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
-                current?.let { dueText(dueLabel(LocalDate.ofEpochDay(it), today)) } ?: stringResource(R.string.no_date),
+                due?.let { whenText(it, current.time, today) } ?: stringResource(R.string.no_date),
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = current?.let { dueColor(it, today) } ?: MaterialTheme.colorScheme.onSurface,
+                color = due?.let { scheduleColor(it, current.time, today) } ?: MaterialTheme.colorScheme.onSurface,
             )
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            dateChoices(today, current != null).forEach { choice ->
+            dateChoices(today, due != null).forEach { choice ->
                 val tint = choice.day?.let { dueColor(it.toEpochDay(), today) } ?: MaterialTheme.colorScheme.onSurfaceVariant
                 ListItem(
                     headlineContent = { Text(stringResource(choice.label)) },
                     leadingContent = { Icon(choice.icon, contentDescription = null, tint = tint) },
                     trailingContent = { if (choice.day != null) Text(choiceDay(choice.day, today)) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { onPick(choice.day?.toEpochDay()) },
+                    colors = clear,
+                    modifier = Modifier.clickable { change(current.withDate(choice.day?.toEpochDay()), true) },
+                )
+            }
+            if (extras) {
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                val time = current.time
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.time)) },
+                    leadingContent = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(time?.let { timeText(it) } ?: stringResource(R.string.none))
+                            if (time != null) {
+                                IconButton(onClick = { change(current.withTime(null, today), false) }) {
+                                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove_time))
+                                }
+                            }
+                        }
+                    },
+                    colors = clear,
+                    modifier = Modifier.clickable(onClickLabel = stringResource(R.string.set_time)) { timeDialog = true },
+                )
+                if (time != null) {
+                    Box {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.reminder)) },
+                            leadingContent = { Icon(Icons.Outlined.Alarm, contentDescription = null) },
+                            trailingContent = {
+                                Text(current.reminder?.let { reminderText(res, it) } ?: stringResource(R.string.no_reminder))
+                            },
+                            colors = clear,
+                            modifier = Modifier.clickable { reminderMenu = true },
+                        )
+                        DropdownMenu(expanded = reminderMenu, onDismissRequest = { reminderMenu = false }) {
+                            ReminderMenuItems(current.reminder) { reminderMenu = false; change(current.withReminder(it), false) }
+                        }
+                    }
+                }
+                val repeat = current.repeat
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.repeat)) },
+                    leadingContent = { Icon(Icons.Outlined.Repeat, contentDescription = null) },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(repeat?.let { repeatText(res, it) } ?: stringResource(R.string.none))
+                            if (repeat != null) {
+                                IconButton(onClick = { change(current.withRepeat(null, today), false) }) {
+                                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove_repeat))
+                                }
+                            }
+                        }
+                    },
+                    colors = clear,
+                    modifier = Modifier.clickable(onClickLabel = stringResource(R.string.set_repeat)) { repeatDialog = true },
                 )
             }
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             DatePicker(state = calendar, title = null, headline = null, showModeToggle = false)
         }
     }
+    if (timeDialog) {
+        TimeDialog(
+            initial = current.time ?: suggestedTime(current.due, today, LocalMinute.current),
+            onPick = { timeDialog = false; change(latest.withTime(it, today), false) },
+            onDismiss = { timeDialog = false },
+        )
+    }
+    if (repeatDialog) {
+        RepeatDialog(
+            date = current.date ?: today,
+            current = current.repeat,
+            onPick = { repeatDialog = false; change(latest.withRepeat(it, today), false) },
+            onDismiss = { repeatDialog = false },
+        )
+    }
 }
+
+/** A time to start the clock on: the next whole hour for today, 9:00 for another day. */
+private fun suggestedTime(due: Long?, today: LocalDate, nowMinute: Int): Int =
+    if (due == null || due == today.toEpochDay()) minOf((nowMinute / 60 + 1) * 60, 23 * 60) else 9 * 60
+
+/** Android's clock face for picking a time, in 12 or 24 hours as the phone is set. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberTimePickerState(initialHour = initial / 60, initialMinute = initial % 60, is24Hour = is24Hour())
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.set_time)) },
+        text = { TimePicker(state = state) },
+        confirmButton = { TextButton(onClick = { onPick(state.hour * 60 + state.minute) }) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** The reminder choices for a dropdown menu: none, at the time, or a while before. */
+@Composable
+fun ReminderMenuItems(current: Int?, onPick: (Int?) -> Unit) {
+    val res = LocalResources.current
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.no_reminder)) },
+        trailingIcon = { if (current == null) Icon(Icons.Filled.Check, contentDescription = null) },
+        onClick = { onPick(null) },
+    )
+    ReminderTimes.choices.forEach { minutes ->
+        DropdownMenuItem(
+            text = { Text(reminderText(res, minutes)) },
+            trailingIcon = { if (current == minutes) Icon(Icons.Filled.Check, contentDescription = null) },
+            onClick = { onPick(minutes) },
+        )
+    }
+}
+
+/**
+ * Picking a repeat: never, every day, every weekday, every week, month or year (each saying which day, from [date]),
+ * or every so many of those. A plain choice applies at once; a custom one applies with OK.
+ */
+@Composable
+fun RepeatDialog(date: LocalDate, current: Repeat?, onPick: (Repeat?) -> Unit, onDismiss: () -> Unit) {
+    val res = LocalResources.current
+    val presets = listOf(RepeatUnit.DAY, RepeatUnit.WEEKDAY, RepeatUnit.WEEK, RepeatUnit.MONTH, RepeatUnit.YEAR)
+        .map { Repeat.starting(it, 1, date) }
+    val isPreset = current == null || current.every == 1
+    var custom by rememberSaveable { mutableStateOf(!isPreset) }
+    var every by rememberSaveable { mutableIntStateOf(current?.every?.coerceAtLeast(2) ?: 2) }
+    var unit by rememberSaveable { mutableStateOf(current?.unit ?: RepeatUnit.DAY) }
+    var unitMenu by remember { mutableStateOf(false) }
+
+    @Composable
+    fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(12.dp))
+            Text(label)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.repeat)) },
+        text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                Choice(stringResource(R.string.repeat_never), selected = !custom && current == null) { onPick(null) }
+                presets.forEach { rule ->
+                    Choice(
+                        repeatLongText(res, rule, date),
+                        selected = !custom && current != null && current.every == 1 && current.unit == rule.unit,
+                    ) { onPick(rule) }
+                }
+                Choice(stringResource(R.string.repeat_custom), selected = custom) { custom = true }
+                if (custom) {
+                    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.repeat_every))
+                        IconButton(onClick = { every = (every - 1).coerceAtLeast(1) }, enabled = every > 1) {
+                            Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.fewer))
+                        }
+                        Text(every.toString(), style = MaterialTheme.typography.titleMedium)
+                        IconButton(onClick = { every = (every + 1).coerceAtMost(Repeat.MAX_EVERY) }, enabled = every < Repeat.MAX_EVERY) {
+                            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.more))
+                        }
+                        Box {
+                            TextButton(onClick = { unitMenu = true }) {
+                                Text(unitName(res, unit, every))
+                                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+                            }
+                            DropdownMenu(expanded = unitMenu, onDismissRequest = { unitMenu = false }) {
+                                RepeatUnit.entries.forEach { u ->
+                                    DropdownMenuItem(
+                                        text = { Text(unitName(res, u, every)) },
+                                        trailingIcon = { if (u == unit) Icon(Icons.Filled.Check, contentDescription = null) },
+                                        onClick = { unit = u; unitMenu = false },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        repeatLongText(res, Repeat.starting(unit, every, date), date),
+                        modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (custom) TextButton(onClick = { onPick(Repeat.starting(unit, every, date)) }) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** "days", "weeks" and so on, matching [count]. */
+private fun unitName(res: Resources, unit: RepeatUnit, count: Int): String = res.getQuantityString(
+    when (unit) {
+        RepeatUnit.DAY -> R.plurals.unit_days
+        RepeatUnit.WEEKDAY -> R.plurals.unit_weekdays
+        RepeatUnit.WEEK -> R.plurals.unit_weeks
+        RepeatUnit.MONTH -> R.plurals.unit_months
+        RepeatUnit.YEAR -> R.plurals.unit_years
+    },
+    count,
+)
 
 /** A month calendar in a dialog, for jumping to a day in Upcoming. */
 @OptIn(ExperimentalMaterial3Api::class)

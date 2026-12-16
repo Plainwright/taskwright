@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
@@ -52,7 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
-import app.plainwright.task.model.dueLabel
+import app.plainwright.task.model.Repeat
+import app.plainwright.task.model.Schedule
 import java.time.LocalDate
 
 @Composable
@@ -67,7 +69,8 @@ fun clearFieldColors() = TextFieldDefaults.colors(
 /**
  * Quick add, laid out the way people know it: the title (with an example as the hint) and a description, then one
  * row of chips, the list first, then Date and Priority, with send at its end.
- * With [keepOpen] the sheet stays open for the next task, keeping the chosen date, priority and list; swipe it down
+ * With [keepOpen] the sheet stays open for the next task, keeping the chosen date (with its time, reminder and
+ * repeat), priority and list; swipe it down
  * when done. [initialTitle] and [initialNotes] fill it in, for text shared from another app.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,7 +80,7 @@ fun QuickAddSheet(
     lists: List<TaskList>,
     initialDue: Long?,
     initialListId: String,
-    onAdd: (title: String, notes: String, due: Long?, priority: Int, listId: String) -> Unit,
+    onAdd: (title: String, notes: String, schedule: Schedule, priority: Int, listId: String) -> Unit,
     onDismiss: () -> Unit,
     initialTitle: String = "",
     initialNotes: String = "",
@@ -86,6 +89,10 @@ fun QuickAddSheet(
     var title by rememberSaveable { mutableStateOf(initialTitle) }
     var notes by rememberSaveable { mutableStateOf(initialNotes) }
     var due by rememberSaveable { mutableStateOf(initialDue) }
+    var time by rememberSaveable { mutableStateOf<Int?>(null) }
+    var reminder by rememberSaveable { mutableStateOf<Int?>(null) }
+    var repeat by rememberSaveable { mutableStateOf<String?>(null) }
+    val schedule = Schedule(due, time, reminder, Repeat.parse(repeat))
     var priority by rememberSaveable { mutableStateOf(0) }
     var listId by rememberSaveable { mutableStateOf(initialListId) }
     var dateSheet by rememberSaveable { mutableStateOf(false) }
@@ -96,7 +103,7 @@ fun QuickAddSheet(
 
     fun send() {
         if (title.isBlank()) return
-        onAdd(title, notes, due, priority, listId)
+        onAdd(title, notes, schedule, priority, listId)
         if (!keepOpen) return
         title = ""
         notes = ""
@@ -160,11 +167,16 @@ fun QuickAddSheet(
                         }
                     }
                     val d = due
-                    val dateColor = d?.let { dueColor(it, today) } ?: MaterialTheme.colorScheme.onSurfaceVariant
+                    val dateColor = d?.let { scheduleColor(it, time, today) } ?: MaterialTheme.colorScheme.onSurfaceVariant
                     AssistChip(
                         onClick = { dateSheet = true },
-                        label = { Text(d?.let { dueText(dueLabel(LocalDate.ofEpochDay(it), today)) } ?: stringResource(R.string.date)) },
+                        label = { Text(d?.let { whenText(it, time, today) } ?: stringResource(R.string.date)) },
                         leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = dateColor) },
+                        trailingIcon = if (repeat != null) {
+                            { Icon(Icons.Outlined.Repeat, contentDescription = stringResource(R.string.repeats), tint = dateColor, modifier = Modifier.size(16.dp)) }
+                        } else {
+                            null
+                        },
                         colors = AssistChipDefaults.assistChipColors(labelColor = dateColor),
                     )
                     Box {
@@ -196,6 +208,17 @@ fun QuickAddSheet(
         }
     }
     if (dateSheet) {
-        DateSheet(today = today, current = due, onPick = { due = it; dateSheet = false }, onDismiss = { dateSheet = false })
+        DateSheet(
+            today = today,
+            current = schedule,
+            onChange = { s, close ->
+                due = s.due
+                time = s.time
+                reminder = s.reminder
+                repeat = s.repeat?.encode()
+                if (close) dateSheet = false
+            },
+            onDismiss = { dateSheet = false },
+        )
     }
 }

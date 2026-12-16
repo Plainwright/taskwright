@@ -1,35 +1,39 @@
 package app.plainwright.task.ui
 
 import android.content.Context
+import android.text.format.DateFormat
 import app.plainwright.task.AddActivity
 import app.plainwright.task.R
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Priority
+import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.Sharing
 import app.plainwright.task.model.Subtask
 import app.plainwright.task.model.TaskSort
-import app.plainwright.task.model.dueLabel
+import app.plainwright.task.model.timeText
 import app.plainwright.task.model.listView
 import app.plainwright.task.model.todayView
 import app.plainwright.task.model.upcomingView
 import java.time.LocalDate
 
-/** One task as plain text: its name, its date and priority, its description and its sub-tasks. */
+/** One task as plain text: its name, its date, time and repeat, its priority, its description and its sub-tasks. */
 fun shareTask(
     context: Context,
     today: LocalDate,
     title: String,
     notes: String,
-    due: Long?,
+    schedule: Schedule,
     priority: Int,
     subtasks: List<Subtask>,
     done: Boolean,
 ) {
     val res = context.resources
     val name = title.ifBlank { res.getString(R.string.untitled_task) }
+    val is24 = DateFormat.is24HourFormat(context)
     val details = listOfNotNull(
-        due?.let { dueText(res, dueLabel(LocalDate.ofEpochDay(it), today)) },
+        schedule.due?.let { whenText(res, it, schedule.time, today, is24) },
+        schedule.repeat?.let { rule -> schedule.date?.let { repeatLongText(res, rule, it) } },
         if (priority == 0) null else res.getString(R.string.priority_n, Priority.of(priority).level),
     )
     AddActivity.share(context, name, Sharing.task(name, details, notes, subtasks, done))
@@ -41,8 +45,11 @@ fun shareTask(
  */
 fun sharePage(context: Context, view: String, title: String, tasks: List<Task>, today: LocalDate, sort: TaskSort) {
     val res = context.resources
-    fun name(t: Task) = t.title.ifBlank { res.getString(R.string.untitled_task) }
-    fun dated(t: Task) = Sharing.line(name(t), t.due?.let { dueText(res, dueLabel(LocalDate.ofEpochDay(it), today)) })
+    val is24 = DateFormat.is24HourFormat(context)
+    fun title(t: Task) = t.title.ifBlank { res.getString(R.string.untitled_task) }
+    // Under a day's heading only the time is needed; elsewhere the date and time.
+    fun name(t: Task) = Sharing.line(title(t), t.dueTime?.let { timeText(it, is24) })
+    fun dated(t: Task) = Sharing.line(title(t), t.due?.let { whenText(res, it, t.dueTime, today, is24) })
     val overdue = res.getString(R.string.overdue)
     val (subject, groups) = when (view) {
         Views.TODAY -> {

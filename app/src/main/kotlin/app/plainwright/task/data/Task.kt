@@ -5,9 +5,10 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * One task. [due] is the day it's due as an epoch day (see [java.time.LocalDate.toEpochDay]), or null for no date;
- * 0.0.2 has no due times. Sub-tasks are kept in [subtasks] as plain text, one per line, `[ ] text` or `[x] text`
- * (see [app.plainwright.task.model.Subtasks]).
+ * One task. [due] is the day it's due as an epoch day (see [java.time.LocalDate.toEpochDay]), or null for no date.
+ * Sub-tasks are kept in [subtasks] as plain text, one per line, `[ ] text` or `[x] text`
+ * (see [app.plainwright.task.model.Subtasks]). [dueTime], [reminder] and [repeatRule] arrived in 0.0.6 (database
+ * version 2); see [app.plainwright.task.model.Schedule] for how they fit together.
  */
 @Entity(tableName = "tasks", indices = [Index("listId"), Index("deletedAt")])
 data class Task(
@@ -17,6 +18,12 @@ data class Task(
     val notes: String = "",
     val subtasks: String = "",
     val due: Long? = null,
+    /** A time on the due day, in minutes after midnight where the phone is, or null for any time that day. */
+    val dueTime: Int? = null,
+    /** How many minutes before [dueTime] a reminder shows (0 is at the time), or null for no reminder. */
+    val reminder: Int? = null,
+    /** How the task repeats, such as `week:1` (see [app.plainwright.task.model.Repeat]), or null when it doesn't. */
+    val repeatRule: String? = null,
     /** 0 none, 1 low, 2 medium, 3 high; see [app.plainwright.task.model.Priority]. */
     val priority: Int = 0,
     /** When the task was ticked off, or null while it's still to do. */

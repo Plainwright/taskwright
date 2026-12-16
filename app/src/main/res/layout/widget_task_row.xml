@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One task in the widget: the round tick, the title, the start of the description, then the date and the list. -->
+<!-- One task in the widget: the round tick, the title, the start of the description, then the date and time, a mark
+     when it repeats, and the list. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row"
     style="@style/Widget.TaskWright.Row"
@@ -46,6 +47,17 @@
                 style="@style/Widget.TaskWright.Small"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
+
+            <!-- Shown on repeating tasks, in the date's colour. -->
+            <ImageView
+                android:id="@+id/row_repeat"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginStart="3dp"
+                android:contentDescription="@string/repeats"
+                android:src="@drawable/ic_widget_repeat"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/row_list"
