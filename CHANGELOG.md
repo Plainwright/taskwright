@@ -6,7 +6,7 @@ Versions follow major.minor.patch. 1.0.0 will be the first public release, as pa
 ## [0.0.5] - 2026-12-11
 
 Widgets and sharing: TaskWright on the home screen, and tasks in and out of other apps through Android's share
-menu. A second pass over the Todoist screenshots brought a few more things where people expect them.
+menu. A second look at Todoist brought a few more things where people expect them.
 
 ### Added
 - A task widget for the home screen. It shows Today (late tasks first, their date in red) or a list you pick when
@@ -74,8 +74,8 @@ strip that lost its place, accidental swipes, and clearer labels for screen read
 
 ## [0.0.3] - 2026-12-10
 
-A "feels like home" pass: TaskWright was checked against real screenshots of Todoist and changed to match where
-buttons sit and how things work. docs/FEEL.md was rewritten from what the screenshots show.
+A "feels like home" pass: TaskWright was checked against how Todoist works and changed to match where buttons sit
+and how things work. docs/FEEL.md was rewritten to match.
 
 ### Changed
 - Moving around: a bottom bar with Inbox, Today, Upcoming and Browse replaces the side menu.
