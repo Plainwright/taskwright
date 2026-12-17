@@ -1,0 +1,18 @@
+TaskWright keeps your to-dos, due dates and reminders in one place. Today shows what needs doing now; Upcoming shows the week ahead.
+
+What it does:
+* An Inbox and your own lists, with colours
+* Due dates and times, priorities 1 to 4, descriptions and sub-tasks
+* Reminders at the time or a while before, which still ring after a restart, an update or a change of time zone
+* Repeating tasks: every day, weekday, week, month or year, or every so many of those
+* Today and Upcoming, with a week strip
+* Quick add, swipe and long-press actions, sort and search
+* A Trash that keeps deleted tasks for 30 days
+* A task widget and an add widget for the home screen, and sharing tasks out and text in
+
+Permissions, only for reminders and never internet access:
+* Notifications (Android 13 and newer), asked the first time you set a reminder
+* Alarms & reminders, so reminders ring on the minute
+* Run at startup, so reminders are set again after a restart
+
+TaskWright is part of Plainwright: everyday apps with no ads, no paywalls, no trackers and no account. It is free software under the GNU General Public License v3.0, and still in development, so more features will come before version 1.0.

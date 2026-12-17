@@ -4,7 +4,7 @@
 
 A free, open-source to-do list and planner for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
 
-> **Status: in development, version 0.0.7.** There is no release yet. Tasks, lists, due dates and times, reminders, repeating tasks, priorities, Today, Upcoming, search, the Trash, home-screen widgets and sharing work, laid out the way Todoist users know. The features below are the plan for Plainwright 1.0 and may change before release.
+> **Status: in development, version 0.1.0, the first test release.** The signed APK is on the [Releases](https://github.com/Plainwright/taskwright/releases) page. Tasks, lists, due dates and times, reminders, repeating tasks, priorities, Today, Upcoming, search, the Trash, home-screen widgets and sharing work, laid out the way Todoist users know. The features below are the plan for Plainwright 1.0 and may change before release.
 > To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
 
 TaskWright keeps your to-dos, due dates and reminders in one place. Today shows what needs doing now; Upcoming shows the week ahead.
@@ -47,7 +47,13 @@ cd taskwright
 On Windows use `gradlew.bat assembleDebug`. The app is written to `app/build/outputs/apk/debug/`.
 If you cloned without `--recursive`, run `git submodule update --init` first.
 
-Every push and pull request is also built on GitHub Actions; the debug APK is attached to each run.
+`./gradlew assembleRelease` builds the smaller release version. Without a signing key it makes an unsigned APK in
+`app/build/outputs/apk/release/`, which is how F-Droid builds it too. Signed releases use the project's own key, which
+is never in this repo: Gradle reads where it is and its passwords from four Gradle properties or environment
+variables, `PW_KEYSTORE_PATH` (the full path to the keystore file), `PW_KEYSTORE_PASS`, `PW_KEY_ALIAS` and `PW_KEY_PASS`.
+
+Every push and pull request is also built, tested and linted on GitHub Actions; the debug APK is attached to each run.
+Pushing a version tag such as `v0.1.0` drafts a GitHub release with the signed APK and its SHA-256 checksum.
 
 ## How it should feel
 
