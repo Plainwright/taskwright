@@ -74,15 +74,21 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
+import app.plainwright.task.model.ReminderTimes
+import app.plainwright.task.model.Snooze
+import app.plainwright.task.model.SnoozeChoice
 import app.plainwright.task.model.Subtask
+import app.plainwright.task.model.dayOf
 import app.plainwright.task.model.dueLabel
 import app.plainwright.task.reminders.Reminders
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * One task, in a sheet that slides up over the list: the list it's in at the top (tap to move it) with Share and
- * Delete behind ⋮, the title with its circle, the description, the date with its time and repeat, the reminder,
- * the priority and the sub-tasks.
+ * Delete behind ⋮, the title with its circle, the description, the date with its time and repeat, the reminder
+ * (with Snooze once it has rung), the priority and the sub-tasks.
  * Everything saves as you type.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,6 +120,7 @@ fun DetailSheet(
     var priorityMenu by remember { mutableStateOf(false) }
     var listMenu by remember { mutableStateOf(false) }
     var reminderMenu by remember { mutableStateOf(false) }
+    var snoozeMenu by remember { mutableStateOf(false) }
     var dateSheet by rememberSaveable { mutableStateOf(false) }
     val today = LocalToday.current
     val context = LocalContext.current
@@ -268,30 +275,80 @@ fun DetailSheet(
             // The reminder, once there's a time to remind at.
             if (sc.time != null) {
                 HorizontalDivider()
-                Box {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button) { reminderMenu = true }
-                            .padding(horizontal = 12.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            if (sc.reminder == null) Icons.Outlined.AlarmOff else Icons.Outlined.Alarm,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            sc.reminder?.let { reminderText(res, it) } ?: stringResource(R.string.no_reminder),
-                            modifier = Modifier.padding(start = 16.dp),
-                            color = if (sc.reminder == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                        )
+                // Snooze shows once the reminder has rung, and while it's snoozed. Checked again each minute.
+                val minute = LocalMinute.current
+                val now = remember(minute, today, s.snoozedUntil) { System.currentTimeMillis() }
+                val own = if (d != null && sc.time != null && sc.reminder != null && !done) {
+                    ReminderTimes.at(d, sc.time, sc.reminder, ZoneId.systemDefault())
+                } else {
+                    null
+                }
+                val snoozedUntil = s.snoozedUntil?.takeIf { own != null && it > own && it > now }
+                val canSnooze = own != null && (own <= now || snoozedUntil != null)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) { reminderMenu = true }
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                if (sc.reminder == null) Icons.Outlined.AlarmOff else Icons.Outlined.Alarm,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Column(Modifier.padding(start = 16.dp)) {
+                                Text(
+                                    sc.reminder?.let { reminderText(res, it) } ?: stringResource(R.string.no_reminder),
+                                    color = if (sc.reminder == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                )
+                                if (snoozedUntil != null) {
+                                    Text(
+                                        stringResource(R.string.snoozed_until, momentText(snoozedUntil, today)),
+                                        modifier = Modifier.padding(top = 2.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                        DropdownMenu(expanded = reminderMenu, onDismissRequest = { reminderMenu = false }) {
+                            ReminderMenuItems(sc.reminder) {
+                                reminderMenu = false
+                                if (it != null && sc.reminder == null) ask.reminderSet()
+                                vm.setReminder(it)
+                            }
+                        }
                     }
-                    DropdownMenu(expanded = reminderMenu, onDismissRequest = { reminderMenu = false }) {
-                        ReminderMenuItems(sc.reminder) {
-                            reminderMenu = false
-                            if (it != null && sc.reminder == null) ask.reminderSet()
-                            vm.setReminder(it)
+                    if (canSnooze) {
+                        Box(Modifier.padding(end = 4.dp)) {
+                            TextButton(onClick = { snoozeMenu = true }) { Text(stringResource(R.string.snooze)) }
+                            DropdownMenu(expanded = snoozeMenu, onDismissRequest = { snoozeMenu = false }) {
+                                fun pick(choice: SnoozeChoice?) {
+                                    snoozeMenu = false
+                                    vm.snooze(choice)
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.snooze_ten_minutes)) },
+                                    onClick = { pick(SnoozeChoice.TEN_MINUTES) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.snooze_one_hour)) },
+                                    onClick = { pick(SnoozeChoice.ONE_HOUR) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.snooze_tomorrow, timeText(Snooze.TOMORROW_TIME))) },
+                                    onClick = { pick(SnoozeChoice.TOMORROW) },
+                                )
+                                if (snoozedUntil != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.snooze_stop)) },
+                                        onClick = { pick(null) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -402,6 +459,14 @@ fun DetailSheet(
             onDismiss = { dateSheet = false },
         )
     }
+}
+
+/** A moment as the phone shows it: "10:40 AM" today, "Tomorrow 9:00 AM" another day. */
+@Composable
+private fun momentText(millis: Long, today: LocalDate): String {
+    val time = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalTime()
+    val day = dayOf(millis)
+    return whenText(day.toEpochDay(), time.hour * 60 + time.minute, today, showDate = day != today)
 }
 
 /** A short note under the reminder, with a button that opens the setting to fix it. */

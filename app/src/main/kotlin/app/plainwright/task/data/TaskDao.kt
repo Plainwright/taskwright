@@ -49,7 +49,8 @@ interface TaskDao {
     @Upsert
     suspend fun upsertAll(tasks: List<Task>)
 
-    @Query("UPDATE tasks SET completedAt = :at, updatedAt = :now WHERE id IN (:ids)")
+    /** Done or not, a snoozed reminder is over. */
+    @Query("UPDATE tasks SET completedAt = :at, snoozedUntil = NULL, updatedAt = :now WHERE id IN (:ids)")
     suspend fun setCompletedBatch(ids: List<String>, at: Long?, now: Long)
 
     @Transaction
@@ -81,7 +82,10 @@ interface TaskDao {
         upsert(task.withSchedule(schedule).copy(updatedAt = now))
     }
 
-    /** Undo: puts back each task's day, time, reminder, repeat, sub-tasks and done state as they were in [before]. */
+    /**
+     * Undo: puts back each task's day, time, reminder, repeat, snooze, sub-tasks and done state as they were in
+     * [before].
+     */
     @Transaction
     suspend fun putBack(before: List<Task>, now: Long) {
         val stored = getMany(before.map { it.id }).associateBy { it.id }
@@ -92,6 +96,7 @@ interface TaskDao {
                     dueTime = old.dueTime,
                     reminder = old.reminder,
                     repeatRule = old.repeatRule,
+                    snoozedUntil = old.snoozedUntil,
                     subtasks = old.subtasks,
                     completedAt = old.completedAt,
                     updatedAt = now,
@@ -99,6 +104,10 @@ interface TaskDao {
             },
         )
     }
+
+    /** Snoozes a task's reminder until [until], or ends the snooze when it's null. */
+    @Query("UPDATE tasks SET snoozedUntil = :until, updatedAt = :now WHERE id = :id")
+    suspend fun setSnoozedUntil(id: String, until: Long?, now: Long)
 
     @Query("UPDATE tasks SET priority = :priority, updatedAt = :now WHERE id IN (:ids)")
     suspend fun setPriorityBatch(ids: List<String>, priority: Int, now: Long)
@@ -153,6 +162,41 @@ interface TaskDao {
 
     @Query("DELETE FROM tasks WHERE deletedAt IS NOT NULL AND deletedAt < :before")
     suspend fun deleteTrashedBefore(before: Long)
+
+    // Backups
+
+    /** Every task, done and trashed ones too, for a backup. */
+    @Query("SELECT * FROM tasks")
+    suspend fun allTasks(): List<Task>
+
+    /** Every list, the Inbox too, for a backup. */
+    @Query("SELECT * FROM lists ORDER BY createdAt")
+    suspend fun allLists(): List<TaskList>
+
+    @Upsert
+    suspend fun upsertLists(lists: List<TaskList>)
+
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAllTasks()
+
+    @Query("DELETE FROM lists")
+    suspend fun deleteAllLists()
+
+    /** Replace from a backup: every task and list on the phone goes, and [lists] and [tasks] take their place. */
+    @Transaction
+    suspend fun replaceAll(lists: List<TaskList>, tasks: List<Task>) {
+        deleteAllTasks()
+        deleteAllLists()
+        upsertLists(lists)
+        upsertAll(tasks)
+    }
+
+    /** Merge from a backup: [lists] and [tasks] are written over the ones with the same id, or added. */
+    @Transaction
+    suspend fun writeAll(lists: List<TaskList>, tasks: List<Task>) {
+        if (lists.isNotEmpty()) upsertLists(lists)
+        if (tasks.isNotEmpty()) upsertAll(tasks)
+    }
 
     // Lists
 

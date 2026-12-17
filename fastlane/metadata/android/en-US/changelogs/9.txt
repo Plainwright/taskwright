@@ -1,0 +1,1 @@
+Back up every list and task to one file you keep, and restore it by merging or replacing what's on the phone. Snooze a reminder for 10 minutes or an hour from the reminder itself, or until tomorrow from the task. No new permissions, and still no internet access.
