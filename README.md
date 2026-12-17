@@ -4,7 +4,7 @@
 
 A free, open-source to-do list and planner for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
 
-> **Status: in development, version 0.1.0, the first test release.** The signed APK is on the [Releases](https://github.com/Plainwright/taskwright/releases) page. Tasks, lists, due dates and times, reminders, repeating tasks, priorities, Today, Upcoming, search, the Trash, home-screen widgets and sharing work, laid out the way Todoist users know. The features below are the plan for Plainwright 1.0 and may change before release.
+> **Status: in development, version 0.2.0.** Signed APKs are on the [Releases](https://github.com/Plainwright/taskwright/releases) page. Tasks, lists, due dates and times, reminders with snooze, repeating tasks, priorities, Today, Upcoming, search, the Trash, a backup file, home-screen widgets and sharing work, laid out the way Todoist users know. The features below are the plan for Plainwright 1.0 and may change before release.
 > To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
 
 TaskWright keeps your to-dos, due dates and reminders in one place. Today shows what needs doing now; Upcoming shows the week ahead.
@@ -16,7 +16,8 @@ It's an alternative to apps like Todoist, TickTick.
 - Lists, with an Inbox ready from the start
 - Due dates and times, priorities and sub-tasks
 - Repeating tasks (every day, every weekday, every month, or every few of those)
-- Reminders that ring on time, even after the phone restarts
+- Reminders that ring on time, even after the phone restarts, and snooze
+- A backup file you keep yourself, and restore by merging or replacing
 - Today and Upcoming views
 - Board view: drag cards between columns
 - Home-screen widget and search
@@ -28,6 +29,8 @@ Only what reminders need, and never internet access:
 - **Notifications** (Android 13 and newer): asked the first time you set a reminder, never before and never twice.
 - **Alarms & reminders**, so reminders ring on the minute: Android 9 to 11 don't need it and Android 12 and 13 allow it from the start. On Android 14 and newer, TaskWright explains it once, the first time you set a reminder, and offers to open the page where you allow it. Without it, reminders still come, up to about an hour late.
 - **Run at startup**: granted when installed, never asked, so reminders are set again after the phone restarts.
+
+Backups need no permission: you pick where the file goes, and which file to restore, in Android's own file picker.
 
 ## Requirements
 

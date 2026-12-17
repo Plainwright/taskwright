@@ -166,6 +166,20 @@
     <string name="reminder_hint_late">This reminder may come up to an hour late.</string>
     <string name="turn_on">Turn on</string>
 
+    <!-- Snoozing a reminder -->
+    <string name="snooze">Snooze</string>
+    <!-- On the reminder notification; short, as there's room for three buttons. -->
+    <string name="snooze_10_min">Snooze 10 min</string>
+    <string name="snooze_1_hour">Snooze 1 hour</string>
+    <!-- The task sheet's snooze menu -->
+    <string name="snooze_ten_minutes">10 minutes</string>
+    <string name="snooze_one_hour">1 hour</string>
+    <!-- "Tomorrow, 9:00 AM" -->
+    <string name="snooze_tomorrow">Tomorrow, %1$s</string>
+    <string name="snooze_stop">Stop snoozing</string>
+    <!-- Under the reminder in the task sheet: "Snoozed until 10:40 AM", or "Snoozed until Tomorrow 9:00 AM" -->
+    <string name="snoozed_until">Snoozed until %1$s</string>
+
     <!-- Task rows and actions -->
     <string name="untitled_task">Untitled task</string>
     <string name="mark_done">Mark as done</string>
@@ -249,4 +263,49 @@
         <item quantity="one">Deleted for good in %d day</item>
         <item quantity="other">Deleted for good in %d days</item>
     </plurals>
+
+    <!-- Backup -->
+    <string name="back_up">Back up</string>
+    <string name="restore_from_backup">Restore from backup</string>
+    <string name="no_file_picker">No app on this phone can pick a file</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Backup saved with %d task</item>
+        <item quantity="other">Backup saved with %d tasks</item>
+    </plurals>
+    <string name="backup_failed">Couldn\'t save the backup. Try another place.</string>
+    <string name="restore_title">Restore from backup?</string>
+    <!-- "This backup from Dec 18, 2026 has 42 tasks and 5 lists." -->
+    <string name="restore_contents_dated">This backup from %1$s has %2$s.</string>
+    <string name="restore_contents">This backup has %1$s.</string>
+    <!-- "42 tasks and 5 lists" -->
+    <string name="restore_tasks_and_lists">%1$s and %2$s</string>
+    <plurals name="restore_tasks">
+        <item quantity="one">%d task</item>
+        <item quantity="other">%d tasks</item>
+    </plurals>
+    <!-- Lists of your own; the Inbox is always there and isn't counted. -->
+    <plurals name="restore_lists">
+        <item quantity="one">%d list</item>
+        <item quantity="other">%d lists</item>
+    </plurals>
+    <string name="restore_merge">Merge with this phone</string>
+    <string name="restore_merge_body">Adds the backup\'s tasks and lists. A task on both keeps the copy changed last. Nothing is deleted.</string>
+    <string name="restore_replace">Replace everything</string>
+    <string name="restore_replace_body">Deletes every task and list on this phone, the Trash too, then puts in the backup\'s. This can\'t be undone.</string>
+    <string name="restore_replace_confirm">Replace</string>
+    <plurals name="restore_merged">
+        <item quantity="one">%1$d task added, %2$d updated, %3$d already up to date</item>
+        <item quantity="other">%1$d tasks added, %2$d updated, %3$d already up to date</item>
+    </plurals>
+    <plurals name="restore_replaced">
+        <item quantity="one">Replaced with the backup: %d task</item>
+        <item quantity="other">Replaced with the backup: %d tasks</item>
+    </plurals>
+    <string name="restore_empty">That backup has no tasks or lists in it</string>
+    <string name="restore_cant_open">Couldn\'t open that file</string>
+    <string name="restore_not_backup">That file isn\'t a TaskWright backup</string>
+    <string name="restore_other_app">That backup is from another Plainwright app, not TaskWright</string>
+    <string name="restore_newer">That backup is from a newer TaskWright. Update TaskWright, then try again.</string>
+    <string name="restore_damaged">That backup is damaged and can\'t be read. Nothing was changed.</string>
+    <string name="restore_failed">Couldn\'t restore the backup. Nothing was changed.</string>
 </resources>

@@ -23,6 +23,8 @@ import app.plainwright.task.TaskWrightApp
 import app.plainwright.task.data.Task
 import app.plainwright.task.model.ReminderPlan
 import app.plainwright.task.model.ReminderTimes
+import app.plainwright.task.model.Snooze
+import app.plainwright.task.model.SnoozeChoice
 import app.plainwright.task.model.today
 import app.plainwright.task.ui.whenText
 import app.plainwright.task.widget.Widgets
@@ -33,7 +35,8 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Reminders: an alarm for each task that has one, and a notification when it rings, with Complete on it.
+ * Reminders: an alarm for each task that has one, and a notification when it rings, with Complete and two ways to
+ * snooze on it. A snoozed reminder is kept with the task (see [Snooze]), so its alarm is set like any other.
  *
  * Alarms are exact when Android lets TaskWright set exact alarms: always on Android 9 to 11, and on Android 12 and
  * newer while "Alarms & reminders" is allowed for TaskWright. Otherwise they are set so they may still ring while the
@@ -46,7 +49,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 object Reminders {
     const val ACTION_REMIND = "app.plainwright.task.reminder.REMIND"
     const val ACTION_COMPLETE = "app.plainwright.task.reminder.COMPLETE"
+    const val ACTION_SNOOZE = "app.plainwright.task.reminder.SNOOZE"
     const val EXTRA_AT = "app.plainwright.task.extra.AT"
+    const val EXTRA_SNOOZE = "app.plainwright.task.extra.SNOOZE"
 
     private const val CHANNEL = "reminders"
     private const val NOTIFICATION_ID = 1
@@ -128,6 +133,20 @@ object Reminders {
         Widgets.refreshAll(app)
     }
 
+    /**
+     * Snoozes [id]'s reminder with [choice], from the reminder or the task sheet: it goes away now and shows again
+     * then. Nothing happens when the task was completed, trashed or deleted meanwhile.
+     */
+    suspend fun snooze(context: Context, id: String, choice: SnoozeChoice) {
+        val app = context.applicationContext as TaskWrightApp
+        val now = System.currentTimeMillis()
+        val dao = app.database.tasks()
+        val task = dao.get(id)
+        if (task != null && ReminderTimes.own(task) != null) dao.setSnoozedUntil(id, Snooze.until(choice, now), now)
+        notifications(app)?.cancel(id, NOTIFICATION_ID)
+        sync(app)
+    }
+
     /** True when reminders can show: notifications are allowed for TaskWright and its reminder channel is on. */
     fun canNotify(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -201,7 +220,7 @@ object Reminders {
 
     /**
      * Shows [task]'s reminder: its name, when it's due and its list, the description when it has one; tap to open the
-     * task, or Complete to tick it off from there.
+     * task, Complete to tick it off from there, or snooze it for 10 minutes or an hour.
      */
     private fun show(context: Context, task: Task, at: Long) {
         if (!canNotify(context)) return
@@ -237,6 +256,16 @@ object Reminders {
                 .putExtra(Launch.EXTRA_TASK, task.id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        fun snooze(choice: SnoozeChoice) = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, ReminderReceiver::class.java)
+                .setAction(ACTION_SNOOZE)
+                .setData("taskwright://snooze/${choice.name}/${task.id}".toUri())
+                .putExtra(Launch.EXTRA_TASK, task.id)
+                .putExtra(EXTRA_SNOOZE, choice.name),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val notes = task.notes.trim()
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
@@ -252,6 +281,8 @@ object Reminders {
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
             .addAction(R.drawable.ic_notification_done, res.getString(R.string.complete), complete)
+            .addAction(R.drawable.ic_notification_snooze, res.getString(R.string.snooze_10_min), snooze(SnoozeChoice.TEN_MINUTES))
+            .addAction(R.drawable.ic_notification_snooze, res.getString(R.string.snooze_1_hour), snooze(SnoozeChoice.ONE_HOUR))
             .addExtras(bundleOf(EXTRA_AT to at))
             .build()
         try {

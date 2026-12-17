@@ -8,7 +8,8 @@ import androidx.room.PrimaryKey
  * One task. [due] is the day it's due as an epoch day (see [java.time.LocalDate.toEpochDay]), or null for no date.
  * Sub-tasks are kept in [subtasks] as plain text, one per line, `[ ] text` or `[x] text`
  * (see [app.plainwright.task.model.Subtasks]). [dueTime], [reminder] and [repeatRule] arrived in 0.0.6 (database
- * version 2); see [app.plainwright.task.model.Schedule] for how they fit together.
+ * version 2); see [app.plainwright.task.model.Schedule] for how they fit together. [snoozedUntil] arrived in 0.2.0
+ * (database version 3).
  */
 @Entity(tableName = "tasks", indices = [Index("listId"), Index("deletedAt")])
 data class Task(
@@ -24,6 +25,11 @@ data class Task(
     val reminder: Int? = null,
     /** How the task repeats, such as `week:1` (see [app.plainwright.task.model.Repeat]), or null when it doesn't. */
     val repeatRule: String? = null,
+    /**
+     * When a snoozed reminder shows again, or null when it isn't snoozed (see [app.plainwright.task.model.Snooze]).
+     * Changing the task's day, time or reminder, or completing it, ends the snooze.
+     */
+    val snoozedUntil: Long? = null,
     /** 0 none, 1 low, 2 medium, 3 high; see [app.plainwright.task.model.Priority]. */
     val priority: Int = 0,
     /** When the task was ticked off, or null while it's still to do. */
