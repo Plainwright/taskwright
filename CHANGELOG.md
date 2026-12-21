@@ -30,6 +30,10 @@ A backup file you keep yourself, and snoozing a reminder.
 - The backup layout is the one NoteWright uses (`"format": "plainwright-backup"`), with `"app": "taskwright"`, lists
   and tasks. Dates and times in it are written as "2026-12-18" and "09:30", as on the phone's clock.
 
+### Fixed
+- Undo after swiping a task done brings it back. The task used to be completed again the moment it came back, so it
+  looked as if Undo did nothing. Reported by a tester.
+
 ### Permissions
 - No change since 0.1.0: notifications, alarms & reminders and run at startup, all for reminders. Backups need no
   permission, and there is still no internet access.
