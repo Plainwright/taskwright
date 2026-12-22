@@ -4,6 +4,7 @@ import android.content.Context
 import android.text.format.DateFormat
 import app.plainwright.task.AddActivity
 import app.plainwright.task.R
+import app.plainwright.task.data.Section
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Priority
@@ -41,9 +42,17 @@ fun shareTask(
 
 /**
  * A page as a plain checklist of what's still to do, under the page's name: Today with its late tasks, Upcoming
- * day by day, or one list in the order it's sorted.
+ * day by day, or one list in the order it's sorted, section by section.
  */
-fun sharePage(context: Context, view: String, title: String, tasks: List<Task>, today: LocalDate, sort: TaskSort) {
+fun sharePage(
+    context: Context,
+    view: String,
+    title: String,
+    tasks: List<Task>,
+    today: LocalDate,
+    sort: TaskSort,
+    sections: List<Section>,
+) {
     val res = context.resources
     val is24 = DateFormat.is24HourFormat(context)
     fun title(t: Task) = t.title.ifBlank { res.getString(R.string.untitled_task) }
@@ -59,7 +68,9 @@ fun sharePage(context: Context, view: String, title: String, tasks: List<Task>, 
         Views.UPCOMING -> title to upcomingView(tasks, today).map { g ->
             if (g.overdue) overdue to g.tasks.map(::dated) else dayHeading(res, g.date!!, today) to g.tasks.map(::name)
         }
-        else -> title to listOf(null to listView(tasks, Views.listId(view) ?: TaskList.INBOX_ID, sort).open.map(::dated))
+        else -> title to listView(tasks, Views.listId(view) ?: TaskList.INBOX_ID, sort, sections).groups.map { g ->
+            g.section?.name to g.tasks.map(::dated)
+        }
     }
     AddActivity.share(context, subject, Sharing.page(subject, groups, res.getString(R.string.share_nothing)))
 }

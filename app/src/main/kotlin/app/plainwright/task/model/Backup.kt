@@ -1,5 +1,6 @@
 package app.plainwright.task.model
 
+import app.plainwright.task.data.Section
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import kotlinx.serialization.Serializable
@@ -39,7 +40,13 @@ object Backup {
     fun fileName(now: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         "TaskWright backup ${Instant.ofEpochMilli(now).atZone(zone).toLocalDate()}.json"
 
-    fun write(lists: List<TaskList>, tasks: List<Task>, appVersion: String, now: Long): String = json.encodeToString(
+    fun write(
+        lists: List<TaskList>,
+        tasks: List<Task>,
+        appVersion: String,
+        now: Long,
+        sections: List<Section> = emptyList(),
+    ): String = json.encodeToString(
         BackupFile.serializer(),
         BackupFile(
             format = FORMAT,
@@ -48,6 +55,7 @@ object Backup {
             appVersion = appVersion,
             exportedAt = Instant.ofEpochMilli(now).toString(),
             lists = lists.map { it.toBackup() },
+            sections = sections.map { BackupSection(it.id, it.listId, it.name, it.position, it.collapsed, it.createdAt, it.updatedAt) },
             tasks = tasks.map { it.toBackup() },
         ),
     )
@@ -85,7 +93,12 @@ object Backup {
             .groupBy { it.id }
             .map { (_, copies) -> copies.maxBy { it.updatedAt } }
         val exportedAt = runCatching { Instant.parse(file.exportedAt).toEpochMilli() }.getOrNull()
-        return ReadResult.Ok(BackupContents(lists, tasks, exportedAt))
+        val sections = file.sections
+            .filter { it.id.isNotBlank() && it.listId.isNotBlank() && it.name.isNotBlank() }
+            .map { Section(it.id, it.listId, it.name, it.position, it.collapsed, it.createdAt, it.updatedAt) }
+            .groupBy { it.id }
+            .map { (_, copies) -> copies.maxBy { it.updatedAt } }
+        return ReadResult.Ok(BackupContents(lists, tasks, exportedAt, sections))
     }
 
     private fun JsonObject.string(key: String): String? =
@@ -123,6 +136,8 @@ object Backup {
         createdAt = createdAt,
         updatedAt = updatedAt,
         deletedAt = deletedAt,
+        sectionId = sectionId,
+        position = position,
     )
 
     /** A part that doesn't make sense is left out, never a crash: a day that isn't a date means no day, and so on. */
@@ -146,6 +161,8 @@ object Backup {
             createdAt = createdAt,
             updatedAt = updatedAt,
             deletedAt = deletedAt,
+            sectionId = sectionId?.ifBlank { null },
+            position = position,
         ).withSchedule(schedule).let { it.copy(snoozedUntil = snoozedUntil.takeIf { _ -> it.reminder != null }) }
     }
 
@@ -156,7 +173,12 @@ object Backup {
 }
 
 /** What a backup holds. [exportedAt] is when it was made, if the file says so. */
-data class BackupContents(val lists: List<TaskList>, val tasks: List<Task>, val exportedAt: Long?)
+data class BackupContents(
+    val lists: List<TaskList>,
+    val tasks: List<Task>,
+    val exportedAt: Long?,
+    val sections: List<Section> = emptyList(),
+)
 
 sealed interface ReadResult {
     data class Ok(val contents: BackupContents) : ReadResult
@@ -179,7 +201,7 @@ enum class RestoreMode {
 }
 
 /**
- * What restoring a backup will do: write [lists] and [tasks] (after deleting everything first, when [mode] is
+ * What restoring a backup will do: write [lists], [sections] and [tasks] (after deleting everything first, when [mode] is
  * [RestoreMode.REPLACE]), and how many tasks were [added], [updated] or [unchanged].
  */
 data class RestorePlan(
@@ -189,18 +211,20 @@ data class RestorePlan(
     val added: Int,
     val updated: Int,
     val unchanged: Int,
+    val sections: List<Section> = emptyList(),
 )
 
 /**
  * Works out a restore, apart from Android so every case can be tested.
  *
- * Merge never deletes anything. A list or task the phone doesn't have is added. One on both keeps the copy that
+ * Merge never deletes anything. A list, section or task the phone doesn't have is added. One on both keeps the copy that
  * changed last (by `updatedAt`); when the phone's copy is as new or newer, it stays as it is.
  *
  * Replace puts the backup's lists and tasks in place of everything on the phone. The Inbox is always there: the
  * backup's if it has one, otherwise a new one named [inboxName].
  *
- * Either way, a restored task whose list is nowhere to be found goes to the Inbox, and a snooze that has already
+ * Either way, a restored task whose list is nowhere to be found goes to the Inbox, one whose section isn't in its list is
+ * under none, and a snooze that has already
  * ended at [now] is dropped. Reminders come from each task's day, time and reminder, so they are set again from the
  * restored tasks; one whose time has passed doesn't ring again.
  */
@@ -211,22 +235,35 @@ fun planRestore(
     backup: BackupContents,
     inboxName: String,
     now: Long = System.currentTimeMillis(),
+    phoneSections: List<Section> = emptyList(),
 ): RestorePlan {
-    fun Task.tidy(listIds: Set<String>) = copy(
-        listId = if (listId in listIds) listId else TaskList.INBOX_ID,
-        snoozedUntil = snoozedUntil?.takeIf { it > now },
-    )
+    /** [sectionLists] is the list each section there will be is in. */
+    fun Task.tidy(listIds: Set<String>, sectionLists: Map<String, String>): Task {
+        val list = if (listId in listIds) listId else TaskList.INBOX_ID
+        return copy(
+            listId = list,
+            sectionId = sectionId?.takeIf { sectionLists[it] == list },
+            snoozedUntil = snoozedUntil?.takeIf { it > now },
+        )
+    }
 
     if (mode == RestoreMode.REPLACE) {
         val lists = backup.lists.toMutableList()
         if (lists.none { it.isInbox }) lists += TaskList(TaskList.INBOX_ID, inboxName, createdAt = 0, updatedAt = 0)
         val ids = lists.map { it.id }.toSet()
-        return RestorePlan(mode, lists, backup.tasks.map { it.tidy(ids) }, backup.tasks.size, 0, 0)
+        val sections = backup.sections.filter { it.listId in ids }
+        val sectionLists = sections.associate { it.id to it.listId }
+        return RestorePlan(mode, lists, backup.tasks.map { it.tidy(ids, sectionLists) }, backup.tasks.size, 0, 0, sections)
     }
 
     val myLists = phoneLists.associateBy { it.id }
     val lists = backup.lists.filter { list -> myLists[list.id].let { it == null || list.updatedAt > it.updatedAt } }
     val listIds = myLists.keys + lists.map { it.id } + TaskList.INBOX_ID
+    val mySections = phoneSections.associateBy { it.id }
+    val sections = backup.sections.filter { section ->
+        section.listId in listIds && mySections[section.id].let { it == null || section.updatedAt > it.updatedAt }
+    }
+    val sectionLists = phoneSections.associate { it.id to it.listId } + sections.associate { it.id to it.listId }
     val myTasks = phoneTasks.associateBy { it.id }
     val tasks = mutableListOf<Task>()
     var added = 0
@@ -235,12 +272,12 @@ fun planRestore(
     for (task in backup.tasks) {
         val mine = myTasks[task.id]
         when {
-            mine == null -> { tasks += task.tidy(listIds); added++ }
-            task.updatedAt > mine.updatedAt -> { tasks += task.tidy(listIds); updated++ }
+            mine == null -> { tasks += task.tidy(listIds, sectionLists); added++ }
+            task.updatedAt > mine.updatedAt -> { tasks += task.tidy(listIds, sectionLists); updated++ }
             else -> unchanged++
         }
     }
-    return RestorePlan(mode, lists, tasks, added, updated, unchanged)
+    return RestorePlan(mode, lists, tasks, added, updated, unchanged, sections)
 }
 
 @Serializable
@@ -251,7 +288,21 @@ private data class BackupFile(
     val appVersion: String = "",
     val exportedAt: String = "",
     val lists: List<BackupList> = emptyList(),
+    /** Added in TaskWright 0.3.0; older backups simply don't have it. */
+    val sections: List<BackupSection> = emptyList(),
     val tasks: List<BackupTask> = emptyList(),
+)
+
+/** One heading inside the list [listId]. Tasks point at it by its id; they show smallest [position] first. */
+@Serializable
+private data class BackupSection(
+    val id: String,
+    val listId: String = "",
+    val name: String = "",
+    val position: Double = 0.0,
+    val collapsed: Boolean = false,
+    val createdAt: Long = 0,
+    val updatedAt: Long = 0,
 )
 
 /** One list. Times are milliseconds since 1970 (UTC), exactly as the phone stores them. */
@@ -301,4 +352,8 @@ private data class BackupTask(
     val updatedAt: Long = 0,
     /** When it went to the Trash, or null. */
     val deletedAt: Long? = null,
+    /** The section it is under, or null. Added in TaskWright 0.3.0. */
+    val sectionId: String? = null,
+    /** Its place in your own order, or null if it was never moved. Added in TaskWright 0.3.0. */
+    val position: Double? = null,
 )

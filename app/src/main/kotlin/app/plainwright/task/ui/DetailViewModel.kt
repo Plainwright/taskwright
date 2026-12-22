@@ -212,6 +212,9 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
                     subtasks = Subtasks.format(s.subtasks.map { Subtask(it.text, it.done) }),
                     priority = s.priority,
                     listId = s.listId,
+                    // In another list it comes last, under no section.
+                    sectionId = stored.sectionId.takeIf { stored.listId == s.listId },
+                    position = if (stored.listId == s.listId) stored.position else System.currentTimeMillis().toDouble(),
                     completedAt = s.completedAt,
                     snoozedUntil = if (s.completedAt != null) null else stored.snoozedUntil,
                     updatedAt = System.currentTimeMillis(),

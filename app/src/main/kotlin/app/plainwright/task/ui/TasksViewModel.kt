@@ -8,6 +8,7 @@ import androidx.room.withTransaction
 import app.plainwright.task.BuildConfig
 import app.plainwright.task.R
 import app.plainwright.task.TaskWrightApp
+import app.plainwright.task.data.Section
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Backup
@@ -17,6 +18,8 @@ import app.plainwright.task.model.ReminderTimes
 import app.plainwright.task.model.RestoreMode
 import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.planRestore
+import app.plainwright.task.model.SectionGroup
+import app.plainwright.task.model.TaskOrder
 import app.plainwright.task.model.TaskSort
 import app.plainwright.task.model.withSchedule
 import app.plainwright.task.model.Trash
@@ -55,6 +58,10 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
     val lists: StateFlow<List<TaskList>> =
         dao.observeLists().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Every list's sections, in order. */
+    val sections: StateFlow<List<Section>> =
+        dao.observeSections().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val trash: StateFlow<List<Task>?> =
         dao.observeTrash().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -89,12 +96,20 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Adds a task. It's saved even if the screen closes straight away, as quick add over another app does. */
-    fun addTask(title: String, notes: String, schedule: Schedule, priority: Int, listId: String) = tw.scope.launch {
+    fun addTask(
+        title: String,
+        notes: String,
+        schedule: Schedule,
+        priority: Int,
+        listId: String,
+        sectionId: String? = null,
+    ) = tw.scope.launch {
         val now = System.currentTimeMillis()
         dao.upsert(
             Task(
                 id = UUID.randomUUID().toString(),
                 listId = listId,
+                sectionId = sectionId,
                 title = title.trim(),
                 notes = notes.trim(),
                 priority = priority,
@@ -144,6 +159,45 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteList(id: String) = launch { dao.deleteList(id, System.currentTimeMillis()) }
 
+    // Sections, and your own order
+
+    /** Adds a section at the end of list [listId]. */
+    fun addSection(listId: String, name: String) = launch {
+        val now = System.currentTimeMillis()
+        val last = dao.allSections().filter { it.listId == listId }.maxOfOrNull { it.position } ?: 0.0
+        dao.upsertSections(listOf(Section(UUID.randomUUID().toString(), listId, name.trim(), last + 1, false, now, now)))
+    }
+
+    fun renameSection(id: String, name: String) = launch { dao.renameSection(id, name.trim(), System.currentTimeMillis()) }
+
+    fun setCollapsed(id: String, collapsed: Boolean) = launch { dao.setCollapsed(id, collapsed) }
+
+    /** Swaps a section with the one above it, or [down] with the one below. */
+    fun moveSection(section: Section, down: Boolean) = launch {
+        val all = dao.allSections().filter { it.listId == section.listId }
+        val from = all.indexOfFirst { it.id == section.id }
+        val to = if (down) from + 1 else from - 1
+        if (from < 0 || to !in all.indices) return@launch
+        val now = System.currentTimeMillis()
+        // Numbered again from the start, so two with the same place can't stick together.
+        val order = all.toMutableList().apply { add(to, removeAt(from)) }
+        dao.upsertSections(order.mapIndexed { i, s -> s.copy(position = i + 1.0, updatedAt = now) })
+    }
+
+    /** Deletes a section; its tasks stay in the list. */
+    fun deleteSection(id: String) = launch { dao.deleteSection(id) }
+
+    fun setSection(taskId: String, sectionId: String?) = launch { dao.setSection(taskId, sectionId, System.currentTimeMillis()) }
+
+    /** Task [id] was dragged so that the list's rows now read [rows] (see [TaskOrder.rows]); [groups] is how it was. */
+    fun arrange(rows: List<String>, id: String, groups: List<SectionGroup>) {
+        val moved = groups.firstNotNullOfOrNull { g -> g.tasks.firstOrNull { it.id == id } } ?: return
+        val drop = TaskOrder.drop(rows, id)
+        val others = groups.firstOrNull { it.section?.id == drop.sectionId }?.tasks.orEmpty().filter { it.id != id }
+        val now = System.currentTimeMillis()
+        launch { dao.arrange(id, drop.sectionId, TaskOrder.place(others, drop.index, moved, now), now) }
+    }
+
     // Backups
 
     private val _backupMessages = Channel<String>(Channel.BUFFERED)
@@ -170,8 +224,9 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
         val message = try {
             val lists = dao.allLists()
             val tasks = dao.allTasks()
+            val sections = dao.allSections()
             val bytes = withContext(Dispatchers.Default) {
-                Backup.write(lists, tasks, BuildConfig.VERSION_NAME, System.currentTimeMillis()).toByteArray(Charsets.UTF_8)
+                Backup.write(lists, tasks, BuildConfig.VERSION_NAME, System.currentTimeMillis(), sections).toByteArray(Charsets.UTF_8)
             }
             withContext(Dispatchers.IO) { openForWriting(uri).use { it.write(bytes) } }
             app.resources.getQuantityString(R.plurals.backup_saved, tasks.size, tasks.size)
@@ -229,10 +284,10 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
             val message = try {
                 val inbox = app.getString(R.string.inbox)
                 val plan = db.withTransaction {
-                    val plan = planRestore(mode, dao.allLists(), dao.allTasks(), pending.contents, inbox)
+                    val plan = planRestore(mode, dao.allLists(), dao.allTasks(), pending.contents, inbox, phoneSections = dao.allSections())
                     when (mode) {
-                        RestoreMode.REPLACE -> dao.replaceAll(plan.lists, plan.tasks)
-                        RestoreMode.MERGE -> dao.writeAll(plan.lists, plan.tasks)
+                        RestoreMode.REPLACE -> dao.replaceAll(plan.lists, plan.tasks, plan.sections)
+                        RestoreMode.MERGE -> dao.writeAll(plan.lists, plan.tasks, plan.sections)
                     }
                     plan
                 }

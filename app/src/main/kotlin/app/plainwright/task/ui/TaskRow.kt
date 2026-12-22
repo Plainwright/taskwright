@@ -64,6 +64,8 @@ fun TaskRow(
     onLongPress: () -> Unit,
     onSchedule: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What sits at the end of the card: the handle to drag it by, in your own order. */
+    grip: (@Composable () -> Unit)? = null,
 ) {
     // A swipe has to cover 40% of the card, so a sideways nudge while scrolling doesn't complete or move a task.
     // Kept only while the row is on screen: rememberSwipeToDismissBoxState also saves the swipe, so a task that was
@@ -99,7 +101,7 @@ fun TaskRow(
             }
         },
     ) {
-        RowContent(task, today, list, showList, showDue, onToggle, onOpen, onLongPress)
+        RowContent(task, today, list, showList, showDue, onToggle, onOpen, onLongPress, grip)
     }
 }
 
@@ -114,6 +116,7 @@ private fun RowContent(
     onToggle: () -> Unit,
     onOpen: () -> Unit,
     onLongPress: () -> Unit,
+    grip: (@Composable () -> Unit)?,
 ) {
     val done = task.isCompleted
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -123,7 +126,7 @@ private fun RowContent(
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .combinedClickable(onClick = onOpen, onLongClick = onLongPress, onLongClickLabel = stringResource(R.string.task_actions))
-            .padding(end = 14.dp, top = 4.dp, bottom = 4.dp),
+            .padding(end = if (grip == null) 14.dp else 0.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Top,
     ) {
         val title = task.title.ifBlank { stringResource(R.string.untitled_task) }
@@ -187,6 +190,7 @@ private fun RowContent(
                 }
             }
         }
+        if (grip != null) Box(Modifier.align(Alignment.CenterVertically)) { grip() }
     }
 }
 

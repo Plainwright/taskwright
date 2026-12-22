@@ -1,5 +1,6 @@
 package app.plainwright.task.model
 
+import app.plainwright.task.data.Section
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import java.text.Collator
@@ -18,7 +19,8 @@ enum class Priority(val value: Int) {
     }
 }
 
-enum class TaskSort { DUE, PRIORITY, CREATED, TITLE }
+/** [MANUAL] is your own order, by dragging; see [TaskOrder]. */
+enum class TaskSort { DUE, PRIORITY, CREATED, TITLE, MANUAL }
 
 val Task.isCompleted: Boolean get() = completedAt != null
 
@@ -38,6 +40,7 @@ fun sortTasks(tasks: List<Task>, sort: TaskSort): List<Task> = tasks.sortedWith(
         TaskSort.TITLE -> compareBy<Task> { it.title.isBlank() }
             .thenBy(nameOrder()) { it.title.trim() }
             .then(byCreated)
+        TaskSort.MANUAL -> compareBy<Task> { it.place }.then(byCreated)
     },
 )
 
@@ -119,13 +122,23 @@ fun upcomingView(
 fun busyDays(tasks: List<Task>): Set<LocalDate> =
     tasks.filter { !it.isCompleted && it.due != null }.map { LocalDate.ofEpochDay(it.due!!) }.toSet()
 
-/** One list: its open tasks in [sort] order, and its completed tasks, most recently done first. */
-data class ListView(val open: List<Task>, val completed: List<Task>)
+/**
+ * One list: its open tasks in [groups], first those under no section and then section by section, each in the order the
+ * list is sorted, and its completed tasks, most recently done first.
+ */
+data class ListView(val groups: List<SectionGroup>, val completed: List<Task>) {
+    /** Every open task, in the order shown. */
+    val open: List<Task> get() = groups.flatMap { it.tasks }
+}
 
-fun listView(tasks: List<Task>, listId: String, sort: TaskSort): ListView {
+fun listView(tasks: List<Task>, listId: String, sort: TaskSort, sections: List<Section> = emptyList()): ListView {
     val inList = tasks.filter { it.listId == listId }
+    val headings = sections.filter { it.listId == listId }.sortedWith(compareBy<Section> { it.position }.thenBy { it.createdAt })
+    val ids = headings.map { it.id }.toSet()
+    // A section that isn't there (any more) can't hide its tasks: they show under none.
+    val open = sortTasks(inList.filter { !it.isCompleted }, sort).groupBy { task -> task.sectionId?.takeIf { it in ids } }
     return ListView(
-        open = sortTasks(inList.filter { !it.isCompleted }, sort),
+        groups = listOf(SectionGroup(null, open[null].orEmpty())) + headings.map { SectionGroup(it, open[it.id].orEmpty()) },
         completed = inList.filter { it.isCompleted }.sortedByDescending { it.completedAt },
     )
 }
@@ -159,10 +172,16 @@ fun searchLists(lists: List<TaskList>, query: String, inboxName: String): List<T
 
 /**
  * What a home-screen widget lists: for Today ([listId] null), late tasks then today's, as Today shows them;
- * for a list, its open tasks in [sort] order. Done tasks are left out: a widget is for what's still to do.
+ * for a list, its open tasks as the list shows them. Done tasks are left out: a widget is for what's still to do.
  */
-fun widgetTasks(tasks: List<Task>, listId: String?, today: LocalDate, sort: TaskSort): List<Task> =
-    if (listId == null) todayView(tasks, today).let { it.overdue + it.today } else listView(tasks, listId, sort).open
+fun widgetTasks(
+    tasks: List<Task>,
+    listId: String?,
+    today: LocalDate,
+    sort: TaskSort,
+    sections: List<Section> = emptyList(),
+): List<Task> =
+    if (listId == null) todayView(tasks, today).let { it.overdue + it.today } else listView(tasks, listId, sort, sections).open
 
 /**
  * When a widget next needs redrawing without any task changing: the moment the next open task due today reaches its

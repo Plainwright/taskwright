@@ -58,6 +58,28 @@
     <string name="sort_priority">Priority</string>
     <string name="sort_created">Date added</string>
     <string name="sort_title">Name, A to Z</string>
+    <string name="sort_manual">My order (drag to arrange)</string>
+
+    <!-- Sections in a list, and your own order -->
+    <string name="add_section">Add section</string>
+    <string name="section_name">Section name</string>
+    <string name="rename_section">Rename section</string>
+    <string name="rename">Rename</string>
+    <string name="delete_section">Delete section</string>
+    <string name="delete_section_body">Only the heading goes. Its tasks stay in the list.</string>
+    <string name="section_options">Options for %1$s</string>
+    <string name="add_to_section">Add a task to %1$s</string>
+    <!-- Read out by TalkBack on a section's heading. -->
+    <string name="section_open">open</string>
+    <string name="section_folded">folded</string>
+    <string name="fold">fold</string>
+    <string name="unfold">unfold</string>
+    <string name="move_to_section">Move to section</string>
+    <string name="no_section">No section</string>
+    <string name="chosen">Chosen</string>
+    <string name="move_task">Move %1$s</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
 
     <!-- Quick add -->
     <string name="add_task">Add task</string>

@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
  * Sub-tasks are kept in [subtasks] as plain text, one per line, `[ ] text` or `[x] text`
  * (see [app.plainwright.task.model.Subtasks]). [dueTime], [reminder] and [repeatRule] arrived in 0.0.6 (database
  * version 2); see [app.plainwright.task.model.Schedule] for how they fit together. [snoozedUntil] arrived in 0.2.0
- * (database version 3).
+ * (database version 3), [sectionId] and [position] in 0.3.0 (database version 4).
  */
 @Entity(tableName = "tasks", indices = [Index("listId"), Index("deletedAt")])
 data class Task(
@@ -38,6 +38,10 @@ data class Task(
     val updatedAt: Long,
     /** When the task went to the Trash, or null for a normal task. */
     val deletedAt: Long? = null,
+    /** The [Section] of its list the task is under, or null for none. */
+    val sectionId: String? = null,
+    /** Its place in your own order, or null if it was never moved; see [app.plainwright.task.model.place]. */
+    val position: Double? = null,
 )
 
 /** A list of tasks. Inbox always exists; the others are the user's own. */

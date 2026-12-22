@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Menu
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
+import androidx.compose.material.icons.outlined.Segment
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Tune
@@ -108,12 +110,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.task.R
+import app.plainwright.task.data.Section
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Backup
 import app.plainwright.task.model.Priority
 import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.Subtasks
+import app.plainwright.task.model.TaskOrder
+import app.plainwright.task.model.TaskSort
 import app.plainwright.task.model.busyDays
 import app.plainwright.task.model.completed
 import app.plainwright.task.model.completedView
@@ -182,6 +187,7 @@ fun HomeScreen(
 ) {
     val tasks by vm.tasks.collectAsStateWithLifecycle()
     val lists by vm.lists.collectAsStateWithLifecycle()
+    val sections by vm.sections.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
     val showCompleted by vm.showCompleted.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
@@ -195,6 +201,11 @@ fun HomeScreen(
     var editList by rememberSaveable { mutableStateOf(false) }
     var askDeleteList by rememberSaveable { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
+    /** The section the task being added goes under, or null for none. */
+    var addingTo by rememberSaveable { mutableStateOf<String?>(null) }
+    var newSection by rememberSaveable { mutableStateOf(false) }
+    var renamingSection by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingSection by rememberSaveable { mutableStateOf<String?>(null) }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -337,9 +348,16 @@ fun HomeScreen(
                                     leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
                                     onClick = {
                                         moreMenu = false
-                                        all?.let { sharePage(context, view, title, it, today, sort) }
+                                        all?.let { sharePage(context, view, title, it, today, sort, sections) }
                                     },
                                 )
+                                if (currentListId != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.add_section)) },
+                                        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                                        onClick = { newSection = true; moreMenu = false },
+                                    )
+                                }
                                 if (currentList != null && !currentList.isInbox) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.edit_list)) },
@@ -378,7 +396,7 @@ fun HomeScreen(
         floatingActionButton = {
             if (view != Views.COMPLETED) {
                 FloatingActionButton(
-                    onClick = { adding = true },
+                    onClick = { addingTo = null; adding = true },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ) {
@@ -394,7 +412,7 @@ fun HomeScreen(
         }
 
         @Composable
-        fun row(task: Task, showList: Boolean, showDue: Boolean, modifier: Modifier) = TaskRow(
+        fun row(task: Task, showList: Boolean, showDue: Boolean, modifier: Modifier, grip: (@Composable () -> Unit)? = null) = TaskRow(
             task = task,
             today = today,
             list = listsById[task.listId],
@@ -405,6 +423,7 @@ fun HomeScreen(
             onLongPress = { actionsFor = task.id },
             onSchedule = { scheduleFor = task.id },
             modifier = modifier,
+            grip = grip,
         )
 
         if (view == Views.UPCOMING) {
@@ -420,7 +439,14 @@ fun HomeScreen(
             return@Scaffold
         }
 
+        // One list, section by section; only there can tasks be dragged, and only in your own order.
+        val listState = rememberLazyListState()
+        val lv = currentListId?.let { listView(all, it, sort, sections) }
+        val stored = lv?.let { TaskOrder.rows(it.groups) }.orEmpty()
+        val drag = rememberListDrag(listState, stored)
+
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -487,8 +513,8 @@ fun HomeScreen(
                 }
                 else -> {
                     val listId = currentListId ?: TaskList.INBOX_ID
-                    val lv = listView(all, listId, sort)
-                    if (lv.open.isEmpty() && (lv.completed.isEmpty() || !showCompleted)) {
+                    if (lv == null) return@LazyColumn
+                    if (lv.open.isEmpty() && lv.groups.size == 1 && (lv.completed.isEmpty() || !showCompleted)) {
                         item(key = "empty") {
                             when {
                                 listId == TaskList.INBOX_ID -> EmptyState(stringResource(R.string.inbox_empty_title), stringResource(R.string.inbox_empty_body))
@@ -497,7 +523,48 @@ fun HomeScreen(
                             }
                         }
                     }
-                    items(lv.open, key = { it.id }) { row(it, showList = false, showDue = true, Modifier.animateItem()) }
+                    val open = lv.open.associateBy { it.id }
+                    val heads = lv.groups.filter { it.section != null }
+                    val canDrag = sort == TaskSort.MANUAL && stored.size > 1
+                    fun moved(rows: List<String>, id: String) = vm.arrange(rows, id, lv.groups)
+                    items(drag.rows ?: stored, key = { it }) { key ->
+                        val at = heads.indexOfFirst { it.section?.id == TaskOrder.sectionOf(key) }
+                        val section = heads.getOrNull(at)?.section
+                        val task = open[key]
+                        if (section != null) {
+                            SectionHead(
+                                section = section,
+                                count = heads[at].tasks.size,
+                                first = at == 0,
+                                last = at == heads.lastIndex,
+                                onFold = { vm.setCollapsed(section.id, !section.collapsed) },
+                                onAdd = { addingTo = section.id; adding = true },
+                                onRename = { renamingSection = section.id },
+                                onMove = { down -> vm.moveSection(section, down) },
+                                onDelete = { deletingSection = section.id },
+                                modifier = Modifier.animateItem(),
+                            )
+                        } else if (task != null) {
+                            row(
+                                task,
+                                showList = false,
+                                showDue = true,
+                                // The card under the finger moves with it; the others slide out of its way.
+                                if (drag.id == key) Modifier.dragged(drag, key) else Modifier.animateItem(),
+                                grip = if (!canDrag) null else {
+                                    {
+                                        DragGrip(
+                                            drag = drag,
+                                            id = key,
+                                            name = task.title.ifBlank { stringResource(R.string.untitled_task) },
+                                            rows = stored,
+                                            onMoved = { moved(it, key) },
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
                     if (showCompleted && lv.completed.isNotEmpty()) {
                         item(key = "h-completed") { SectionLabel(stringResource(R.string.completed_count, lv.completed.size)) }
                         items(lv.completed, key = { it.id }) { row(it, showList = false, showDue = false, Modifier.animateItem()) }
@@ -517,7 +584,10 @@ fun HomeScreen(
                 else -> null
             },
             initialListId = currentListId?.takeIf { it in listsById } ?: TaskList.INBOX_ID,
-            onAdd = { t, notes, schedule, priority, listId -> vm.addTask(t, notes, schedule, priority, listId) },
+            onAdd = { t, notes, schedule, priority, listId ->
+                // Under the section whose + was tapped, unless another list was picked in the sheet.
+                vm.addTask(t, notes, schedule, priority, listId, addingTo?.takeIf { listId == currentListId })
+            },
             onDismiss = { adding = false },
         )
     }
@@ -569,6 +639,8 @@ fun HomeScreen(
         TaskActionsSheet(
             task = acting,
             lists = lists,
+            sections = sections.filter { it.listId == acting.listId },
+            onSection = { vm.setSection(acting.id, it); actionsFor = null },
             onDismiss = { actionsFor = null },
             onToggle = { actionsFor = null; toggle(acting) },
             onSchedule = { actionsFor = null; scheduleFor = acting.id },
@@ -582,6 +654,41 @@ fun HomeScreen(
                 )
             },
             onTrash = { actionsFor = null; trash(setOf(acting.id)) },
+        )
+    }
+
+    if (newSection && currentListId != null) {
+        SectionNameDialog(
+            current = null,
+            onDone = {
+                newSection = false
+                vm.addSection(currentListId, it)
+            },
+            onDismiss = { newSection = false },
+        )
+    }
+    sections.firstOrNull { it.id == renamingSection }?.let { section ->
+        SectionNameDialog(
+            current = section.name,
+            onDone = {
+                renamingSection = null
+                vm.renameSection(section.id, it)
+            },
+            onDismiss = { renamingSection = null },
+        )
+    }
+    sections.firstOrNull { it.id == deletingSection }?.let { section ->
+        AlertDialog(
+            onDismissRequest = { deletingSection = null },
+            title = { Text(stringResource(R.string.delete_list_title, section.name)) },
+            text = { Text(stringResource(R.string.delete_section_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deletingSection = null
+                    vm.deleteSection(section.id)
+                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deletingSection = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -974,6 +1081,9 @@ fun dayHeading(res: Resources, date: LocalDate, today: LocalDate): String {
 private fun TaskActionsSheet(
     task: Task,
     lists: List<TaskList>,
+    /** The sections of the list the task is in; with none, there is nothing to move it to. */
+    sections: List<Section>,
+    onSection: (String?) -> Unit,
     onDismiss: () -> Unit,
     onToggle: () -> Unit,
     onSchedule: () -> Unit,
@@ -983,6 +1093,7 @@ private fun TaskActionsSheet(
     onTrash: () -> Unit,
 ) {
     var listMenu by remember { mutableStateOf(false) }
+    var sectionMenu by remember { mutableStateOf(false) }
     val clear = ListItemDefaults.colors(containerColor = Color.Transparent)
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(bottom = 24.dp)) {
@@ -1034,6 +1145,33 @@ private fun TaskActionsSheet(
                 )
                 DropdownMenu(expanded = listMenu, onDismissRequest = { listMenu = false }) {
                     ListMenuItems(lists = lists, current = task.listId, onPick = { listMenu = false; onList(it) })
+                }
+            }
+            if (sections.isNotEmpty() && !task.isCompleted) {
+                val current = sections.firstOrNull { it.id == task.sectionId }
+                val none = stringResource(R.string.no_section)
+                Box {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.move_to_section)) },
+                        supportingContent = { Text(current?.name ?: none) },
+                        leadingContent = { Icon(Icons.Outlined.Segment, contentDescription = null) },
+                        colors = clear,
+                        modifier = Modifier.clickable { sectionMenu = true },
+                    )
+                    DropdownMenu(expanded = sectionMenu, onDismissRequest = { sectionMenu = false }) {
+                        (listOf(null) + sections).forEach { section ->
+                            DropdownMenuItem(
+                                text = { Text(section?.name ?: none) },
+                                trailingIcon = if (section?.id != current?.id) null else {
+                                    { Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.chosen)) }
+                                },
+                                onClick = {
+                                    sectionMenu = false
+                                    if (section?.id != current?.id) onSection(section?.id)
+                                },
+                            )
+                        }
+                    }
                 }
             }
             ListItem(
