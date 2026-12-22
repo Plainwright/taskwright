@@ -1,30 +1,51 @@
 package app.plainwright.task.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
+import app.plainwright.task.BuildConfig
 import app.plainwright.task.R
 import app.plainwright.task.TaskWrightApp
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
+import app.plainwright.task.model.Backup
+import app.plainwright.task.model.BackupContents
+import app.plainwright.task.model.ReadResult
+import app.plainwright.task.model.ReminderTimes
+import app.plainwright.task.model.RestoreMode
 import app.plainwright.task.model.Schedule
+import app.plainwright.task.model.planRestore
 import app.plainwright.task.model.TaskSort
 import app.plainwright.task.model.withSchedule
 import app.plainwright.task.model.Trash
+import app.plainwright.task.reminders.Reminders
 import app.plainwright.task.widget.Widgets
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.FileNotFoundException
+import java.io.OutputStream
 import java.util.UUID
 
-/** Every task and list, and everything done to them outside the task screen. */
+/** A backup that has been read and waits for the person to pick merge or replace, or to cancel. */
+data class PendingRestore(val contents: BackupContents)
+
+/** Every task and list, everything done to them outside the task screen, and backups. */
 class TasksViewModel(app: Application) : AndroidViewModel(app) {
     private val tw = app as TaskWrightApp
-    private val dao = tw.database.tasks()
+    private val db = tw.database
+    private val dao = db.tasks()
     private val settings = tw.settings
 
     /** Null until the tasks have loaded, so empty states don't flash. */
@@ -123,7 +144,161 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteList(id: String) = launch { dao.deleteList(id, System.currentTimeMillis()) }
 
+    // Backups
+
+    private val _backupMessages = Channel<String>(Channel.BUFFERED)
+
+    /** One line to show after a backup or restore, ready to read. */
+    val backupMessages: Flow<String> = _backupMessages.receiveAsFlow()
+
+    private val _restoredReminders = Channel<Unit>(Channel.CONFLATED)
+
+    /**
+     * Sent when a restore brought reminders still to come, so TaskWright can ask for what reminders need, as it does
+     * the first time a reminder is set; on a new phone it hasn't asked yet.
+     */
+    val restoredReminders: Flow<Unit> = _restoredReminders.receiveAsFlow()
+
+    private val _pendingRestore = MutableStateFlow<PendingRestore?>(null)
+
+    /** A backup read and checked, waiting for the person to confirm how to restore it. */
+    val pendingRestore: StateFlow<PendingRestore?> = _pendingRestore.asStateFlow()
+
+    /** Writes every list and task, done and trashed ones too, into the file the person just created. */
+    fun backUp(uri: Uri) = launch {
+        val app = getApplication<Application>()
+        val message = try {
+            val lists = dao.allLists()
+            val tasks = dao.allTasks()
+            val bytes = withContext(Dispatchers.Default) {
+                Backup.write(lists, tasks, BuildConfig.VERSION_NAME, System.currentTimeMillis()).toByteArray(Charsets.UTF_8)
+            }
+            withContext(Dispatchers.IO) { openForWriting(uri).use { it.write(bytes) } }
+            app.resources.getQuantityString(R.plurals.backup_saved, tasks.size, tasks.size)
+        } catch (e: Exception) {
+            app.getString(R.string.backup_failed)
+        } catch (e: OutOfMemoryError) {
+            app.getString(R.string.backup_failed)
+        }
+        _backupMessages.send(message)
+    }
+
+    /**
+     * Reads a backup the person picked. Nothing changes yet: a good backup waits in [pendingRestore] for them to
+     * choose merge or replace; anything else is explained in a message.
+     */
+    fun openBackup(uri: Uri) = launch {
+        val app = getApplication<Application>()
+        // Reading and checking the file happen off the main thread, so a big backup can't freeze the app.
+        val read = try {
+            val text = withContext(Dispatchers.IO) { readText(uri) }
+            withContext(Dispatchers.Default) { Backup.read(text) }
+        } catch (e: Exception) {
+            null
+        } catch (e: OutOfMemoryError) {
+            null
+        }
+        val message = when (read) {
+            null -> app.getString(R.string.restore_cant_open)
+            ReadResult.NotABackup -> app.getString(R.string.restore_not_backup)
+            is ReadResult.OtherApp -> app.getString(R.string.restore_other_app)
+            ReadResult.NewerFormat -> app.getString(R.string.restore_newer)
+            ReadResult.Damaged -> app.getString(R.string.restore_damaged)
+            is ReadResult.Ok -> if (read.contents.tasks.isEmpty() && read.contents.lists.none { !it.isInbox }) {
+                app.getString(R.string.restore_empty)
+            } else {
+                _pendingRestore.value = PendingRestore(read.contents)
+                null
+            }
+        }
+        if (message != null) _backupMessages.send(message)
+    }
+
+    fun cancelRestore() {
+        _pendingRestore.value = null
+    }
+
+    /** Restores the waiting backup: merged into what's on the phone, or in place of it. */
+    fun confirmRestore(mode: RestoreMode) {
+        val pending = _pendingRestore.value ?: return
+        _pendingRestore.value = null
+        // On the app's scope, so leaving the screen can't stop a restore halfway.
+        tw.scope.launch {
+            val app = getApplication<Application>()
+            val res = app.resources
+            val message = try {
+                val inbox = app.getString(R.string.inbox)
+                val plan = db.withTransaction {
+                    val plan = planRestore(mode, dao.allLists(), dao.allTasks(), pending.contents, inbox)
+                    when (mode) {
+                        RestoreMode.REPLACE -> dao.replaceAll(plan.lists, plan.tasks)
+                        RestoreMode.MERGE -> dao.writeAll(plan.lists, plan.tasks)
+                    }
+                    plan
+                }
+                // Restored tasks bring their reminders; the ones still to come get their alarms now.
+                withContext(Dispatchers.IO) {
+                    Reminders.sync(tw)
+                    Widgets.refreshAll(tw)
+                }
+                val now = System.currentTimeMillis()
+                if (plan.tasks.any { (ReminderTimes.at(it) ?: 0) > now }) _restoredReminders.send(Unit)
+                when (mode) {
+                    RestoreMode.REPLACE -> res.getQuantityString(R.plurals.restore_replaced, plan.added, plan.added)
+                    RestoreMode.MERGE ->
+                        res.getQuantityString(R.plurals.restore_merged, plan.added, plan.added, plan.updated, plan.unchanged)
+                }
+            } catch (e: Exception) {
+                app.getString(R.string.restore_failed)
+            }
+            _backupMessages.send(message)
+        }
+    }
+
+    /**
+     * Opens the chosen file for writing from the start. "wt" empties it first: some file apps ignore that a
+     * plain "w" should, and a shorter backup written over a longer file would end in leftover bytes and be
+     * damaged. A few file apps don't know "wt", so those get "w".
+     */
+    private fun openForWriting(uri: Uri): OutputStream {
+        val resolver = getApplication<Application>().contentResolver
+        val stream = try {
+            resolver.openOutputStream(uri, "wt")
+        } catch (e: IllegalArgumentException) {
+            null
+        } catch (e: FileNotFoundException) {
+            null
+        } catch (e: UnsupportedOperationException) {
+            null
+        }
+        return stream ?: resolver.openOutputStream(uri, "w") ?: error("No file to write to")
+    }
+
+    /** The file's text, or "" when it's too big to be a TaskWright backup. */
+    private fun readText(uri: Uri): String {
+        val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: error("Can't open the file")
+        input.use { stream ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = stream.read(buffer)
+                if (n < 0) break
+                out.write(buffer, 0, n)
+                if (out.size() > MAX_BACKUP_BYTES) return "" // read as "not a backup"
+            }
+            return out.toString(Charsets.UTF_8.name())
+        }
+    }
+
     private fun launch(block: suspend () -> Unit) {
         viewModelScope.launch { block() }
+    }
+
+    private companion object {
+        /**
+         * Far more than any phone's tasks (about 30 million letters); a bigger file isn't a TaskWright backup.
+         * Kept well below what a small phone can hold in memory while reading the file.
+         */
+        const val MAX_BACKUP_BYTES = 32L * 1024 * 1024
     }
 }

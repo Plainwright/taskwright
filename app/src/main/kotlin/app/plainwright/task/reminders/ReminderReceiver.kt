@@ -5,10 +5,11 @@ import android.content.Context
 import android.content.Intent
 import app.plainwright.task.Launch
 import app.plainwright.task.TaskWrightApp
+import app.plainwright.task.model.SnoozeChoice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** A reminder's alarm ringing, and Complete tapped on a reminder. Only TaskWright itself can send these. */
+/** A reminder's alarm ringing, and Complete or Snooze tapped on a reminder. Only TaskWright itself can send these. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(Launch.EXTRA_TASK) ?: return
@@ -23,6 +24,10 @@ class ReminderReceiver : BroadcastReceiver() {
                         Reminders.sync(app)
                     }
                     Reminders.ACTION_COMPLETE -> Reminders.complete(app, id)
+                    Reminders.ACTION_SNOOZE -> {
+                        val choice = SnoozeChoice.entries.firstOrNull { it.name == intent.getStringExtra(Reminders.EXTRA_SNOOZE) }
+                        if (choice != null) Reminders.snooze(app, id, choice)
+                    }
                 }
             } finally {
                 pending.finish()

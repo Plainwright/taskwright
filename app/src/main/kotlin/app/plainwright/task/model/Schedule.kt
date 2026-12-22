@@ -62,15 +62,21 @@ data class Schedule(
 
 val Task.schedule: Schedule get() = Schedule(due, dueTime, reminder, Repeat.parse(repeatRule))
 
-/** This task with [s] as its day, time, reminder and repeat, tidied by the rules above. */
+/**
+ * This task with [s] as its day, time, reminder and repeat, tidied by the rules above. A new day, time or reminder
+ * ends a snooze: the reminder is at its new time instead.
+ */
 fun Task.withSchedule(s: Schedule): Task {
     val due = s.due
     val time = if (due == null) null else s.time
+    val reminder = if (time == null) null else s.reminder
+    val moved = due != this.due || time != dueTime || reminder != this.reminder
     return copy(
         due = due,
         dueTime = time,
-        reminder = if (time == null) null else s.reminder,
+        reminder = reminder,
         repeatRule = if (due == null) null else s.repeat?.encode(),
+        snoozedUntil = if (moved) null else snoozedUntil,
     )
 }
 
@@ -78,14 +84,20 @@ val Task.repeats: Boolean get() = due != null && Repeat.parse(repeatRule) != nul
 
 /**
  * Ticks a task off at [now]. A repeating task isn't finished: it moves to its next date (see [Repeat.next]) and its
- * sub-tasks are unticked for next time. Any other task is marked done.
+ * sub-tasks are unticked for next time. Any other task is marked done. Either way a snoozed reminder is over.
  */
 fun Task.completed(now: Long, zone: ZoneId = ZoneId.systemDefault()): Task {
     val rule = Repeat.parse(repeatRule)
     val day = due
-    if (rule == null || day == null) return copy(completedAt = now, updatedAt = now)
+    if (rule == null || day == null) return copy(completedAt = now, snoozedUntil = null, updatedAt = now)
     val next = rule.next(LocalDate.ofEpochDay(day), today(now, zone))
-    return copy(due = next.toEpochDay(), subtasks = Subtasks.untickAll(subtasks), completedAt = null, updatedAt = now)
+    return copy(
+        due = next.toEpochDay(),
+        subtasks = Subtasks.untickAll(subtasks),
+        completedAt = null,
+        snoozedUntil = null,
+        updatedAt = now,
+    )
 }
 
 /** A clock time, such as "9:00 AM" or "21:05", as the phone is set to show times. */
@@ -111,8 +123,18 @@ object ReminderTimes {
     fun at(due: Long, time: Int, before: Int, zone: ZoneId): Long =
         LocalDate.ofEpochDay(due).atTime(time / 60, time % 60).atZone(zone).toInstant().toEpochMilli() - before * 60_000L
 
-    /** When [task]'s reminder should show, or null when it has none: no time, no reminder, done, or in the Trash. */
+    /**
+     * When [task]'s reminder should show, or null when it has none: no time, no reminder, done, or in the Trash.
+     * A snoozed reminder shows when the snooze ends, never earlier than its own time (see [Snooze]).
+     */
     fun at(task: Task, zone: ZoneId = ZoneId.systemDefault()): Long? {
+        val own = own(task, zone) ?: return null
+        val snoozed = task.snoozedUntil
+        return if (snoozed != null && snoozed > own) snoozed else own
+    }
+
+    /** When [task]'s reminder is set for, leaving any snooze aside; null as for [at]. */
+    fun own(task: Task, zone: ZoneId = ZoneId.systemDefault()): Long? {
         if (task.completedAt != null || task.deletedAt != null) return null
         val due = task.due ?: return null
         val time = task.dueTime ?: return null

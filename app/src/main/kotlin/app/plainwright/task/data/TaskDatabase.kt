@@ -9,12 +9,13 @@ import androidx.room.RoomDatabase
 /**
  * The tasks and lists, stored only on this phone.
  * Version 2 (TaskWright 0.0.6) adds a task's time, reminder and repeat; existing tasks keep everything and get none.
+ * Version 3 (TaskWright 0.2.0) adds when a snoozed reminder shows again; existing tasks aren't snoozed.
  */
 @Database(
     entities = [Task::class, TaskList::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class TaskDatabase : RoomDatabase() {
     abstract fun tasks(): TaskDao

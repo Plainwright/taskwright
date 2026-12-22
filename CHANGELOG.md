@@ -3,6 +3,41 @@
 Everything added, changed or removed in TaskWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.2.0] - 2026-12-22
+
+A backup file you keep yourself, and snoozing a reminder.
+
+### Added
+- Back up, in Browse: saves every list and task, done and trashed ones too, with their dates, times, reminders,
+  repeats and sub-tasks, to one file wherever you pick, such as Downloads, a USB stick or a cloud folder another app
+  provides. It goes through Android's own file picker, so TaskWright needs no storage permission.
+- Restore from backup, in Browse: pick a backup file and TaskWright says what's in it, then asks how to restore it.
+  **Merge** adds the backup's tasks and lists; a task on both keeps the copy changed last, and nothing is deleted.
+  **Replace everything** deletes every task and list on the phone, the Trash too, then puts in the backup's; it is
+  marked in red and says it can't be undone. Nothing changes until you choose. Restored reminders still to come ring
+  as before; ones whose time has passed don't ring again. A task whose list isn't there goes to the Inbox.
+- A file that isn't a TaskWright backup, is from another Plainwright app or a newer TaskWright, or is damaged is
+  turned down with a message saying which, and nothing is changed.
+- Snooze, on a reminder: Snooze 10 min and Snooze 1 hour sit next to Complete. The reminder goes away and comes back
+  then, with the task's date and time left as they were.
+- Snooze in the task sheet, once a task's reminder has rung: 10 minutes, 1 hour or tomorrow at 9:00. The sheet says
+  "Snoozed until …", and Stop snoozing takes it back.
+- A snoozed reminder rings on the minute like any other, and still rings after the phone restarts, after TaskWright
+  is updated and when the clock or time zone changes. Changing the task's date, time or reminder, or completing it,
+  ends the snooze.
+
+### Changed
+- The backup layout is the one NoteWright uses (`"format": "plainwright-backup"`), with `"app": "taskwright"`, lists
+  and tasks. Dates and times in it are written as "2026-12-18" and "09:30", as on the phone's clock.
+
+### Fixed
+- Undo after swiping a task done brings it back. The task used to be completed again the moment it came back, so it
+  looked as if Undo did nothing. Reported by a tester.
+
+### Permissions
+- No change since 0.1.0: notifications, alarms & reminders and run at startup, all for reminders. Backups need no
+  permission, and there is still no internet access.
+
 ## [0.1.0] - 2026-12-16
 
 The first test release, with the same features as 0.0.7. The APK on the Releases page is signed and has a SHA-256

@@ -22,10 +22,11 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +66,11 @@ fun TaskRow(
     modifier: Modifier = Modifier,
 ) {
     // A swipe has to cover 40% of the card, so a sideways nudge while scrolling doesn't complete or move a task.
-    val state = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * 0.4f })
+    // Kept only while the row is on screen: rememberSwipeToDismissBoxState also saves the swipe, so a task that was
+    // swiped done and brought back with Undo came back already swiped, and was completed again at once.
+    val state = remember {
+        SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { distance -> distance * 0.4f })
+    }
     val scope = rememberCoroutineScope()
     SwipeToDismissBox(
         state = state,

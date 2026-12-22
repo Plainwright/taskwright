@@ -6,11 +6,14 @@ import androidx.lifecycle.viewModelScope
 import app.plainwright.task.TaskWrightApp
 import app.plainwright.task.data.Task
 import app.plainwright.task.model.Schedule
+import app.plainwright.task.model.SnoozeChoice
 import app.plainwright.task.model.Subtask
 import app.plainwright.task.model.Subtasks
 import app.plainwright.task.model.schedule
 import app.plainwright.task.model.today
 import app.plainwright.task.model.withSchedule
+import app.plainwright.task.reminders.Reminders
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** A sub-task row while it's being edited; [key] keeps focus steady while the text changes. */
@@ -37,13 +41,16 @@ data class DetailState(
     val priority: Int = 0,
     val listId: String = "",
     val completedAt: Long? = null,
+    /** When the snoozed reminder shows again, or null; see [app.plainwright.task.model.Snooze]. */
+    val snoozedUntil: Long? = null,
 ) {
     val due: Long? get() = schedule.due
 }
 
 /** Edits one task and saves as you type. There is no Save button: leaving the screen keeps every change. */
 class DetailViewModel(app: Application) : AndroidViewModel(app) {
-    private val dao = (app as TaskWrightApp).database.tasks()
+    private val tw = app as TaskWrightApp
+    private val dao = tw.database.tasks()
 
     private val _state = MutableStateFlow(DetailState())
     val state: StateFlow<DetailState> = _state.asStateFlow()
@@ -76,7 +83,31 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
                     priority = task.priority,
                     listId = task.listId,
                     completedAt = task.completedAt,
+                    snoozedUntil = task.snoozedUntil,
                 )
+            }
+        }
+    }
+
+    /**
+     * Snoozes the reminder with [choice], or stops snoozing it when [choice] is null. Saved straight away, after any
+     * change still waiting, and the reminder on screen goes away.
+     */
+    fun snooze(choice: SnoozeChoice?) {
+        val id = _state.value.task?.id ?: return
+        saveNow()
+        viewModelScope.launch {
+            writeLock.withLock {
+                withContext(Dispatchers.IO) {
+                    if (choice != null) {
+                        Reminders.snooze(tw, id, choice)
+                    } else {
+                        dao.setSnoozedUntil(id, null, System.currentTimeMillis())
+                        Reminders.sync(tw)
+                    }
+                }
+                val until = dao.get(id)?.snoozedUntil
+                if (openId == id) _state.update { it.copy(snoozedUntil = until) }
             }
         }
     }
@@ -153,7 +184,14 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun change(block: (DetailState) -> DetailState) {
         if (_state.value.task == null) return
-        _state.update(block)
+        _state.update { old ->
+            val new = block(old)
+            // A new day, time or reminder, or ticking the task off, ends a snooze, as it does when saved.
+            val a = old.schedule
+            val b = new.schedule
+            val moved = a.due != b.due || a.time != b.time || a.reminder != b.reminder
+            if (moved || new.completedAt != null) new.copy(snoozedUntil = null) else new
+        }
         dirty = true
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
@@ -175,6 +213,7 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
                     priority = s.priority,
                     listId = s.listId,
                     completedAt = s.completedAt,
+                    snoozedUntil = if (s.completedAt != null) null else stored.snoozedUntil,
                     updatedAt = System.currentTimeMillis(),
                 ).withSchedule(s.schedule),
             )

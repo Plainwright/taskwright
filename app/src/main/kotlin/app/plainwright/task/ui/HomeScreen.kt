@@ -1,7 +1,10 @@
 package app.plainwright.task.ui
 
+import android.content.ActivityNotFoundException
 import android.content.res.Resources
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +39,7 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
@@ -44,6 +48,7 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Tune
@@ -105,6 +110,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.task.R
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
+import app.plainwright.task.model.Backup
 import app.plainwright.task.model.Priority
 import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.Subtasks
@@ -230,6 +236,29 @@ fun HomeScreen(
                 vm.complete(setOf(task.id))
                 announce(res.getString(R.string.task_completed)) { vm.reopen(setOf(task.id)) }
             }
+        }
+    }
+
+    // Backups go through Android's own file picker, so TaskWright needs no storage permission.
+    val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(Backup.MIME_TYPE)) { uri ->
+        if (uri != null) vm.backUp(uri)
+    }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.openBackup(uri)
+    }
+    LaunchedEffect(vm) {
+        vm.backupMessages.collect { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) }
+    }
+    val pendingRestore by vm.pendingRestore.collectAsStateWithLifecycle()
+    val reminderAsk = LocalReminderAsk.current
+    LaunchedEffect(vm) { vm.restoredReminders.collect { reminderAsk.reminderSet() } }
+
+    /** Opens the file picker, or says so when the phone has none. */
+    fun pickFile(launch: () -> Unit) {
+        try {
+            launch()
+        } catch (e: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar(res.getString(R.string.no_file_picker), withDismissAction = true) }
         }
     }
 
@@ -415,6 +444,8 @@ fun HomeScreen(
                     onList = { onView(Views.list(it)) },
                     onCompleted = { onView(Views.COMPLETED) },
                     onTrash = onTrash,
+                    onBackUp = { pickFile { createBackup.launch(Backup.fileName(System.currentTimeMillis())) } },
+                    onRestore = { pickFile { openBackup.launch(arrayOf(Backup.MIME_TYPE, "text/plain", "application/octet-stream")) } },
                     onAbout = onAbout,
                 )
                 view == Views.TODAY -> {
@@ -580,6 +611,10 @@ fun HomeScreen(
             onDismiss = { editList = false },
         )
     }
+    pendingRestore?.let { pending ->
+        RestoreDialog(contents = pending.contents, onRestore = vm::confirmRestore, onCancel = vm::cancelRestore)
+    }
+
     if (askDeleteList && currentList != null) {
         val count = tasks.orEmpty().count { it.listId == currentList.id }
         AlertDialog(
@@ -844,7 +879,7 @@ private fun WeekStrip(
     }
 }
 
-/** Browse: Search, your lists with a + to add one, then Completed, Trash and About. */
+/** Browse: Search, your lists with a + to add one, then Completed, Trash, Back up, Restore and About. */
 private fun LazyListScope.browse(
     lists: List<TaskList>,
     openCounts: Map<String, Int>,
@@ -853,6 +888,8 @@ private fun LazyListScope.browse(
     onList: (String) -> Unit,
     onCompleted: () -> Unit,
     onTrash: () -> Unit,
+    onBackUp: () -> Unit,
+    onRestore: () -> Unit,
     onAbout: () -> Unit,
 ) {
     item(key = "search") {
@@ -893,6 +930,12 @@ private fun LazyListScope.browse(
         Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             BrowseRow(icon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null) }, label = stringResource(R.string.completed), onClick = onCompleted)
             BrowseRow(icon = { Icon(Icons.Outlined.Delete, contentDescription = null) }, label = stringResource(R.string.trash), onClick = onTrash)
+            BrowseRow(icon = { Icon(Icons.Outlined.Backup, contentDescription = null) }, label = stringResource(R.string.back_up), onClick = onBackUp)
+            BrowseRow(
+                icon = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null) },
+                label = stringResource(R.string.restore_from_backup),
+                onClick = onRestore,
+            )
             BrowseRow(icon = { Icon(Icons.Outlined.Info, contentDescription = null) }, label = stringResource(R.string.about_app), onClick = onAbout)
         }
     }
