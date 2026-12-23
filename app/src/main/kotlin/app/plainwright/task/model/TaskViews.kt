@@ -150,13 +150,14 @@ fun completedView(tasks: List<Task>, zone: ZoneId = ZoneId.systemDefault()): Lis
         .groupBy { dayOf(it.completedAt!!, zone) }
         .map { (day, group) -> DayGroup(day, group) }
 
-/** Tasks whose title, description or sub-tasks contain [query]: open ones first by date, then completed ones. */
+/** Tasks whose title, description, sub-tasks or labels contain [query]: open ones first by date, then completed ones. */
 fun searchTasks(tasks: List<Task>, query: String): List<Task> {
     val q = query.trim()
     if (q.isEmpty()) return emptyList()
     val hits = tasks.filter {
         it.title.contains(q, ignoreCase = true) || it.notes.contains(q, ignoreCase = true) ||
-            Subtasks.parse(it.subtasks).any { s -> s.text.contains(q, ignoreCase = true) }
+            Subtasks.parse(it.subtasks).any { s -> s.text.contains(q, ignoreCase = true) } ||
+            Labels.parse(it.labels).any { l -> l.contains(q.removePrefix("@"), ignoreCase = true) }
     }
     return sortTasks(hits.filter { !it.isCompleted }, TaskSort.DUE) +
         hits.filter { it.isCompleted }.sortedByDescending { it.completedAt }

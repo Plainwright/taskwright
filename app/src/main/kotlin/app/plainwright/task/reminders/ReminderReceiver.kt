@@ -19,7 +19,9 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 when (intent.action) {
                     Reminders.ACTION_REMIND -> {
-                        Reminders.remind(app, id, intent.getLongExtra(Reminders.EXTRA_AT, 0L))
+                        // An alarm set before 0.4.0 has no key; then the task had one reminder, whose key is the task's id.
+                        val key = intent.getStringExtra(Reminders.EXTRA_KEY) ?: id
+                        Reminders.remind(app, id, key, intent.getLongExtra(Reminders.EXTRA_AT, 0L))
                         // Gives the next reminders waiting beyond the soonest ones their alarms.
                         Reminders.sync(app)
                     }

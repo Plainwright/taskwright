@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Reminders: an alarm for each task that has one, and a notification when it rings, with Complete and two ways to
+ * Reminders: an alarm for each one a task has, and a notification when it rings, with Complete and two ways to
  * snooze on it. A snoozed reminder is kept with the task (see [Snooze]), so its alarm is set like any other.
  *
  * Alarms are exact when Android lets TaskWright set exact alarms: always on Android 9 to 11, and on Android 12 and
@@ -51,6 +51,7 @@ object Reminders {
     const val ACTION_COMPLETE = "app.plainwright.task.reminder.COMPLETE"
     const val ACTION_SNOOZE = "app.plainwright.task.reminder.SNOOZE"
     const val EXTRA_AT = "app.plainwright.task.extra.AT"
+    const val EXTRA_KEY = "app.plainwright.task.extra.KEY"
     const val EXTRA_SNOOZE = "app.plainwright.task.extra.SNOOZE"
 
     private const val CHANNEL = "reminders"
@@ -86,16 +87,23 @@ object Reminders {
         val app = context.applicationContext as TaskWrightApp
         synchronized(lock) {
             val all = tasks ?: app.database.tasks().tasksNow()
-            val byId = all.associateBy { it.id }
-            val wanted = all.mapNotNull { t -> ReminderTimes.at(t)?.let { t.id to it } }.toMap()
+            // One entry for each reminder of each task: the task's id and what tells its reminders apart.
+            val taskOf = HashMap<String, Task>()
+            val wanted = HashMap<String, Long>()
+            for (t in all) for ((which, at) in ReminderTimes.all(t)) {
+                wanted[t.id + which] = at
+                taskOf[t.id + which] = t
+            }
             val prefs = prefs(app)
             val (scheduled, handled) = stored(prefs.all)
             val plan = ReminderPlan.of(wanted, scheduled, handled, System.currentTimeMillis(), catchUp, force)
 
             plan.cancel.forEach { cancelAlarm(app, it) }
-            plan.set.forEach { (id, at) -> setAlarm(app, id, at) }
-            plan.show.forEach { id -> byId[id]?.let { show(app, it, wanted.getValue(id)) } }
-            clearStale(app, wanted)
+            plan.set.forEach { (key, at) -> setAlarm(app, key, taskOf.getValue(key).id, at) }
+            // Of several missed reminders of one task, only the last shows.
+            plan.show.sortedBy { wanted.getValue(it) }.associateBy { taskOf.getValue(it) }
+                .forEach { (task, key) -> show(app, task, wanted.getValue(key)) }
+            clearStale(app, wanted.keys.groupBy({ taskOf.getValue(it).id }, { wanted.getValue(it) }))
 
             if (plan.scheduled != scheduled || plan.handled != handled) {
                 prefs.edit {
@@ -107,18 +115,19 @@ object Reminders {
         }
     }
 
-    /** An alarm rang: shows [id]'s reminder if [at] is still its reminder time and it hasn't been shown. */
-    suspend fun remind(context: Context, id: String, at: Long) {
+    /** An alarm rang: shows [id]'s reminder, the one with [key], if [at] is still its time and it hasn't been shown. */
+    suspend fun remind(context: Context, id: String, key: String, at: Long) {
         val app = context.applicationContext as TaskWrightApp
         val task = app.database.tasks().get(id)
         synchronized(lock) {
             val prefs = prefs(app)
-            val handled = prefs.getLong(HANDLED + id, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
-            if (task != null && ReminderPlan.shouldShow(at, ReminderTimes.at(task), handled)) show(app, task, at)
+            val handled = prefs.getLong(HANDLED + key, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
+            val current = task?.let { ReminderTimes.all(it)[key.removePrefix(id)] }
+            if (task != null && ReminderPlan.shouldShow(at, current, handled)) show(app, task, at)
             prefs.edit {
                 // Only this alarm is done with; a newer one set for another time stays on the books.
-                if (prefs.getLong(SCHEDULED + id, Long.MIN_VALUE) == at) remove(SCHEDULED + id)
-                if (task != null && ReminderTimes.at(task) == at) putLong(HANDLED + id, at)
+                if (prefs.getLong(SCHEDULED + key, Long.MIN_VALUE) == at) remove(SCHEDULED + key)
+                if (current == at) putLong(HANDLED + key, at)
             }
         }
     }
@@ -178,9 +187,9 @@ object Reminders {
             null
         }
 
-    private fun setAlarm(context: Context, id: String, at: Long) {
+    private fun setAlarm(context: Context, key: String, id: String, at: Long) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-        val intent = alarmIntent(context, id, at)
+        val intent = alarmIntent(context, key, id, at)
         if (canBeExact(context)) {
             try {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
@@ -199,22 +208,22 @@ object Reminders {
         }
     }
 
-    private fun cancelAlarm(context: Context, id: String) {
+    private fun cancelAlarm(context: Context, key: String) {
         val intent = PendingIntent.getBroadcast(
-            context, 0, remindIntent(context, id), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            context, 0, remindIntent(context, key), PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         ) ?: return
         context.getSystemService(AlarmManager::class.java)?.cancel(intent)
         intent.cancel()
     }
 
-    /** One alarm per task: the task is in the intent's address, so setting it again replaces the old one. */
-    private fun remindIntent(context: Context, id: String): Intent =
-        Intent(context, ReminderReceiver::class.java).setAction(ACTION_REMIND).setData("taskwright://remind/$id".toUri())
+    /** One alarm per reminder: [key] is in the intent's address, so setting it again replaces the old one. */
+    private fun remindIntent(context: Context, key: String): Intent =
+        Intent(context, ReminderReceiver::class.java).setAction(ACTION_REMIND).setData("taskwright://remind/$key".toUri())
 
-    private fun alarmIntent(context: Context, id: String, at: Long): PendingIntent = PendingIntent.getBroadcast(
+    private fun alarmIntent(context: Context, key: String, id: String, at: Long): PendingIntent = PendingIntent.getBroadcast(
         context,
         0,
-        remindIntent(context, id).putExtra(Launch.EXTRA_TASK, id).putExtra(EXTRA_AT, at),
+        remindIntent(context, key).putExtra(Launch.EXTRA_TASK, id).putExtra(EXTRA_KEY, key).putExtra(EXTRA_AT, at),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -293,12 +302,14 @@ object Reminders {
     }
 
     /** Takes away reminders whose task was completed, trashed or deleted, or whose time has changed since. */
-    private fun clearStale(context: Context, wanted: Map<String, Long>) {
+    private fun clearStale(context: Context, wanted: Map<String, List<Long>>) {
         val manager = notifications(context) ?: return
         val shown = manager.activeNotifications
             .filter { it.id == NOTIFICATION_ID && it.tag != null }
             .associate { it.tag to it.notification.extras.getLong(EXTRA_AT) }
-        ReminderPlan.stale(shown, wanted).forEach { manager.cancel(it, NOTIFICATION_ID) }
+        // A reminder on screen may stay while its time is one of its task's.
+        val current = shown.mapNotNull { (id, at) -> wanted[id]?.let { id to (if (at in it) at else it.first()) } }.toMap()
+        ReminderPlan.stale(shown, current).forEach { manager.cancel(it, NOTIFICATION_ID) }
     }
 
     private fun ensureChannel(context: Context, manager: NotificationManager) {

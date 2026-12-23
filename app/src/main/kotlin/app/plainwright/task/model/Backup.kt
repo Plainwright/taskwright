@@ -138,6 +138,8 @@ object Backup {
         deletedAt = deletedAt,
         sectionId = sectionId,
         position = position,
+        alsoRemind = schedule.reminders.filter { it != reminder },
+        labels = Labels.parse(labels),
     )
 
     /** A part that doesn't make sense is left out, never a crash: a day that isn't a date means no day, and so on. */
@@ -149,7 +151,8 @@ object Backup {
             time = minutes,
             reminder = reminder?.takeIf { it in 0..MAX_REMINDER },
             repeat = Repeat.parse(repeat),
-        )
+            alsoRemind = alsoRemind.filter { it in 0..MAX_REMINDER },
+        ).let { it.withReminders(it.reminders) }
         return Task(
             id = id,
             listId = listId.ifBlank { TaskList.INBOX_ID },
@@ -163,6 +166,7 @@ object Backup {
             deletedAt = deletedAt,
             sectionId = sectionId?.ifBlank { null },
             position = position,
+            labels = Labels.format(labels),
         ).withSchedule(schedule).let { it.copy(snoozedUntil = snoozedUntil.takeIf { _ -> it.reminder != null }) }
     }
 
@@ -339,7 +343,8 @@ private data class BackupTask(
     val reminder: Int? = null,
     /**
      * How it repeats, or null: "day:N", "weekday:N", "week:N" (every N of those), or "month:N:D", "year:N:D" (every
-     * N months or years, on day D of the month).
+     * N months or years, on day D of the month). Since TaskWright 0.4.0 also "days:N:135": every N weeks on those days, where
+     * 1 is Monday.
      */
     val repeat: String? = null,
     /** When a snoozed reminder shows again, or null. */
@@ -356,4 +361,8 @@ private data class BackupTask(
     val sectionId: String? = null,
     /** Its place in your own order, or null if it was never moved. Added in TaskWright 0.3.0. */
     val position: Double? = null,
+    /** More reminders, in minutes before the time as well. Added in TaskWright 0.4.0. */
+    val alsoRemind: List<Int> = emptyList(),
+    /** Added in TaskWright 0.4.0. */
+    val labels: List<String> = emptyList(),
 )

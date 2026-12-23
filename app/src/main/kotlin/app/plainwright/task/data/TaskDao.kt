@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import app.plainwright.task.model.Labels
 import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.completed
 import app.plainwright.task.model.schedule
@@ -95,6 +96,7 @@ interface TaskDao {
                     due = old.due,
                     dueTime = old.dueTime,
                     reminder = old.reminder,
+                    alsoRemind = old.alsoRemind,
                     repeatRule = old.repeatRule,
                     snoozedUntil = old.snoozedUntil,
                     subtasks = old.subtasks,
@@ -127,6 +129,15 @@ interface TaskDao {
     @Transaction
     suspend fun setList(ids: List<String>, listId: String, now: Long) {
         inBatches(ids) { setListBatch(it, listId, now) }
+    }
+
+    @Query("UPDATE tasks SET labels = :labels, updatedAt = :now WHERE id = :id")
+    suspend fun setLabels(id: String, labels: String, now: Long)
+
+    /** Calls the label [from] on every task [to], done and trashed ones too, or takes it off them when that is null. */
+    @Transaction
+    suspend fun renameLabel(from: String, to: String?, now: Long) {
+        upsertAll(allTasks().filter { Labels.has(it, from) }.map { it.copy(labels = Labels.renamed(it, from, to), updatedAt = now) })
     }
 
     @Query("UPDATE tasks SET deletedAt = :at WHERE id IN (:ids)")

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -114,6 +115,7 @@ import app.plainwright.task.data.Section
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Backup
+import app.plainwright.task.model.Labels
 import app.plainwright.task.model.Priority
 import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.Subtasks
@@ -124,6 +126,7 @@ import app.plainwright.task.model.completed
 import app.plainwright.task.model.completedView
 import app.plainwright.task.model.dueLabel
 import app.plainwright.task.model.isCompleted
+import app.plainwright.task.model.labelView
 import app.plainwright.task.model.repeats
 import app.plainwright.task.model.schedule
 import app.plainwright.task.model.listView
@@ -139,8 +142,8 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 
 /**
- * Which page the home screen shows: "today", "upcoming", "browse", "search", "completed" or "list:<id>"
- * (Inbox is a list).
+ * Which page the home screen shows: "today", "upcoming", "browse", "search", "completed", "list:<id>"
+ * (Inbox is a list) or "label:<name>".
  */
 object Views {
     const val TODAY = "today"
@@ -152,9 +155,12 @@ object Views {
     fun list(id: String) = "list:$id"
     fun listId(view: String): String? = if (view.startsWith("list:")) view.removePrefix("list:") else null
 
+    fun label(name: String) = "label:$name"
+    fun labelName(view: String): String? = if (view.startsWith("label:")) view.removePrefix("label:") else null
+
     /** Pages opened from Browse: they show a back arrow and keep Browse lit in the bottom bar. */
     fun isUnderBrowse(view: String): Boolean =
-        view == COMPLETED || view == SEARCH || (listId(view) != null && view != INBOX)
+        view == COMPLETED || view == SEARCH || labelName(view) != null || (listId(view) != null && view != INBOX)
 
     /** Pages that can be shared as a checklist from their ⋮ menu. */
     fun canShare(view: String): Boolean = view == TODAY || view == UPCOMING || listId(view) != null
@@ -220,6 +226,11 @@ fun HomeScreen(
     val listsById = lists.associateBy { it.id }
     val currentListId = Views.listId(view)
     val currentList = currentListId?.let { listsById[it] }
+    val currentLabel = Views.labelName(view)
+    val labels = remember(tasks) { Labels.inUse(tasks.orEmpty()) }
+    var renamingLabel by rememberSaveable { mutableStateOf(false) }
+    var askRemoveLabel by rememberSaveable { mutableStateOf(false) }
+    var labelsFor by rememberSaveable { mutableStateOf<String?>(null) }
     val underBrowse = Views.isUnderBrowse(view)
     // Search starts empty each time it's opened.
     LaunchedEffect(view) { if (view != Views.SEARCH) vm.setQuery("") }
@@ -298,6 +309,7 @@ fun HomeScreen(
         view == Views.BROWSE -> stringResource(R.string.browse)
         view == Views.SEARCH -> stringResource(R.string.search)
         view == Views.COMPLETED -> stringResource(R.string.completed)
+        currentLabel != null -> "@$currentLabel"
         // A list that was just made can take a moment to arrive; show no name rather than "Inbox".
         currentList == null && currentListId != TaskList.INBOX_ID -> ""
         else -> listName(currentList)
@@ -306,6 +318,7 @@ fun HomeScreen(
         all == null -> null
         view == Views.TODAY -> tv?.openCount
         currentListId != null -> all.count { it.listId == currentListId && !it.isCompleted }
+        currentLabel != null -> all.count { Labels.has(it, currentLabel) && !it.isCompleted }
         else -> null
     }
 
@@ -337,20 +350,33 @@ fun HomeScreen(
                             Icon(Icons.Outlined.Tune, contentDescription = stringResource(R.string.display))
                         }
                     }
-                    if (Views.canShare(view)) {
+                    if (Views.canShare(view) || currentLabel != null) {
                         Box {
                             IconButton(onClick = { moreMenu = true }) {
                                 Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
                             }
                             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.share)) },
-                                    leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
-                                    onClick = {
-                                        moreMenu = false
-                                        all?.let { sharePage(context, view, title, it, today, sort, sections) }
-                                    },
-                                )
+                                if (currentLabel != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.rename_label)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                                        onClick = { renamingLabel = true; moreMenu = false },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.remove_label), color = MaterialTheme.colorScheme.error) },
+                                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                        onClick = { askRemoveLabel = true; moreMenu = false },
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.share)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                        onClick = {
+                                            moreMenu = false
+                                            all?.let { sharePage(context, view, title, it, today, sort, sections) }
+                                        },
+                                    )
+                                }
                                 if (currentListId != null) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.add_section)) },
@@ -468,6 +494,8 @@ fun HomeScreen(
                     onSearch = { onView(Views.SEARCH) },
                     onNewList = { newList = true },
                     onList = { onView(Views.list(it)) },
+                    labels = labels,
+                    onLabel = { onView(Views.label(it)) },
                     onCompleted = { onView(Views.COMPLETED) },
                     onTrash = onTrash,
                     onBackUp = { pickFile { createBackup.launch(Backup.fileName(System.currentTimeMillis())) } },
@@ -509,6 +537,17 @@ fun HomeScreen(
                     groups.forEach { group ->
                         item(key = "h-${group.date}") { SectionLabel(group.date?.let { dayHeading(it, today) }.orEmpty()) }
                         items(group.tasks, key = { it.id }) { row(it, showList = true, showDue = false, Modifier.animateItem()) }
+                    }
+                }
+                currentLabel != null -> {
+                    val with = labelView(all, currentLabel)
+                    if (with.open.isEmpty() && (with.completed.isEmpty() || !showCompleted)) {
+                        item(key = "empty") { EmptyState(stringResource(R.string.label_empty_title), stringResource(R.string.label_empty_body)) }
+                    }
+                    items(with.open, key = { it.id }) { row(it, showList = true, showDue = true, Modifier.animateItem()) }
+                    if (showCompleted && with.completed.isNotEmpty()) {
+                        item(key = "h-completed") { SectionLabel(stringResource(R.string.completed_count, with.completed.size)) }
+                        items(with.completed, key = { it.id }) { row(it, showList = true, showDue = false, Modifier.animateItem()) }
                     }
                 }
                 else -> {
@@ -578,15 +617,17 @@ fun HomeScreen(
         QuickAddSheet(
             today = today,
             lists = lists,
+            knownLabels = labels.map { it.first },
+            initialLabels = listOfNotNull(currentLabel),
             initialDue = when (view) {
                 Views.TODAY -> today.toEpochDay()
                 Views.UPCOMING -> maxOf(upcomingDay, today.toEpochDay())
                 else -> null
             },
             initialListId = currentListId?.takeIf { it in listsById } ?: TaskList.INBOX_ID,
-            onAdd = { t, notes, schedule, priority, listId ->
+            onAdd = { t, notes, schedule, priority, listId, typedLabels ->
                 // Under the section whose + was tapped, unless another list was picked in the sheet.
-                vm.addTask(t, notes, schedule, priority, listId, addingTo?.takeIf { listId == currentListId })
+                vm.addTask(t, notes, schedule, priority, listId, addingTo?.takeIf { listId == currentListId }, typedLabels)
             },
             onDismiss = { adding = false },
         )
@@ -646,6 +687,7 @@ fun HomeScreen(
             onSchedule = { actionsFor = null; scheduleFor = acting.id },
             onPriority = { vm.setPriority(setOf(acting.id), it); actionsFor = null },
             onList = { vm.setList(setOf(acting.id), it); actionsFor = null },
+            onLabels = { actionsFor = null; labelsFor = acting.id },
             onShare = {
                 actionsFor = null
                 shareTask(
@@ -654,6 +696,41 @@ fun HomeScreen(
                 )
             },
             onTrash = { actionsFor = null; trash(setOf(acting.id)) },
+        )
+    }
+
+    tasks?.firstOrNull { it.id == labelsFor }?.let { task ->
+        LabelsDialog(
+            current = Labels.parse(task.labels),
+            known = labels.map { it.first },
+            onDone = { vm.setLabels(task.id, it); labelsFor = null },
+            onDismiss = { labelsFor = null },
+        )
+    }
+    if (renamingLabel && currentLabel != null) {
+        RenameLabelDialog(
+            current = currentLabel,
+            onDone = {
+                renamingLabel = false
+                vm.renameLabel(currentLabel, it)
+                onView(Views.label(it))
+            },
+            onDismiss = { renamingLabel = false },
+        )
+    }
+    if (askRemoveLabel && currentLabel != null) {
+        AlertDialog(
+            onDismissRequest = { askRemoveLabel = false },
+            title = { Text(stringResource(R.string.remove_label_title, "@$currentLabel")) },
+            text = { Text(stringResource(R.string.remove_label_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askRemoveLabel = false
+                    vm.renameLabel(currentLabel, null)
+                    onView(Views.BROWSE)
+                }) { Text(stringResource(R.string.remove_label), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { askRemoveLabel = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -993,6 +1070,8 @@ private fun LazyListScope.browse(
     onSearch: () -> Unit,
     onNewList: () -> Unit,
     onList: (String) -> Unit,
+    labels: List<Pair<String, Int>>,
+    onLabel: (String) -> Unit,
     onCompleted: () -> Unit,
     onTrash: () -> Unit,
     onBackUp: () -> Unit,
@@ -1032,6 +1111,24 @@ private fun LazyListScope.browse(
             count = openCounts[list.id],
             onClick = { onList(list.id) },
         )
+    }
+    if (labels.isNotEmpty()) {
+        item(key = "h-labels") {
+            Text(
+                stringResource(R.string.labels),
+                modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        items(labels, key = { "label-${it.first}" }) { (label, open) ->
+            BrowseRow(
+                icon = { Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                label = label,
+                count = open,
+                onClick = { onLabel(label) },
+            )
+        }
     }
     item(key = "more") {
         Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1075,7 +1172,7 @@ fun dayHeading(res: Resources, date: LocalDate, today: LocalDate): String {
     }
 }
 
-/** What a long-press offers: complete, date, priority, list, share, and last, in red, delete. */
+/** What a long-press offers: complete, date, priority, list, labels, share, and last, in red, delete. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TaskActionsSheet(
@@ -1089,6 +1186,7 @@ private fun TaskActionsSheet(
     onSchedule: () -> Unit,
     onPriority: (Int) -> Unit,
     onList: (String) -> Unit,
+    onLabels: () -> Unit,
     onShare: () -> Unit,
     onTrash: () -> Unit,
 ) {
@@ -1174,6 +1272,14 @@ private fun TaskActionsSheet(
                     }
                 }
             }
+            val labels = Labels.parse(task.labels)
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.labels)) },
+                supportingContent = if (labels.isEmpty()) null else { { Text(labelsText(labels), maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                leadingContent = { Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null) },
+                colors = clear,
+                modifier = Modifier.clickable(onClick = onLabels),
+            )
             ListItem(
                 headlineContent = { Text(stringResource(R.string.share)) },
                 leadingContent = { Icon(Icons.Outlined.Share, contentDescription = null) },

@@ -1,5 +1,6 @@
 package app.plainwright.task.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -9,7 +10,8 @@ import androidx.room.PrimaryKey
  * Sub-tasks are kept in [subtasks] as plain text, one per line, `[ ] text` or `[x] text`
  * (see [app.plainwright.task.model.Subtasks]). [dueTime], [reminder] and [repeatRule] arrived in 0.0.6 (database
  * version 2); see [app.plainwright.task.model.Schedule] for how they fit together. [snoozedUntil] arrived in 0.2.0
- * (database version 3), [sectionId] and [position] in 0.3.0 (database version 4).
+ * (database version 3), [sectionId] and [position] in 0.3.0 (database version 4), [alsoRemind] and [labels] in 0.4.0 (database
+ * version 5).
  */
 @Entity(tableName = "tasks", indices = [Index("listId"), Index("deletedAt")])
 data class Task(
@@ -42,6 +44,11 @@ data class Task(
     val sectionId: String? = null,
     /** Its place in your own order, or null if it was never moved; see [app.plainwright.task.model.place]. */
     val position: Double? = null,
+    /** More reminders than [reminder], in minutes before [dueTime], such as `60,1440`, or null for none. */
+    val alsoRemind: String? = null,
+    /** Its labels, one per line; see [app.plainwright.task.model.Labels]. */
+    @ColumnInfo(defaultValue = "")
+    val labels: String = "",
 )
 
 /** A list of tasks. Inbox always exists; the others are the user's own. */

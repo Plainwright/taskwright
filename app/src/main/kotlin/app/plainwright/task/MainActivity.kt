@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.plainwright.common.about.AboutPlainwrightScreen
 import app.plainwright.common.theme.PlainwrightTheme
+import app.plainwright.task.model.Labels
 import app.plainwright.task.ui.DetailSheet
 import app.plainwright.task.ui.DetailViewModel
 import app.plainwright.task.ui.HomeMessage
@@ -106,10 +107,12 @@ class MainActivity : ComponentActivity() {
         val taskId = openTask
         if (taskId != null) {
             val lists by tasks.lists.collectAsStateWithLifecycle()
+            val all by tasks.tasks.collectAsStateWithLifecycle()
             DetailSheet(
                 taskId = taskId,
                 vm = detail,
                 lists = lists,
+                knownLabels = Labels.inUse(all.orEmpty()).map { it.first },
                 onClose = { openTask = null },
                 onTrashed = { id ->
                     openTask = null

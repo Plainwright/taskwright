@@ -138,6 +138,14 @@ fun repeatText(res: Resources, repeat: Repeat): String = when (repeat.unit) {
     RepeatUnit.WEEK -> res.getQuantityString(R.plurals.repeat_weeks, repeat.every, repeat.every)
     RepeatUnit.MONTH -> res.getQuantityString(R.plurals.repeat_months, repeat.every, repeat.every)
     RepeatUnit.YEAR -> res.getQuantityString(R.plurals.repeat_years, repeat.every, repeat.every)
+    RepeatUnit.DAYS -> {
+        val days = repeat.days.sorted().joinToString(", ") { it.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
+        if (repeat.every == 1) {
+            res.getString(R.string.repeat_each, days)
+        } else {
+            res.getString(R.string.repeat_on, res.getQuantityString(R.plurals.repeat_weeks, repeat.every, repeat.every), days)
+        }
+    }
 }
 
 /**
@@ -147,7 +155,7 @@ fun repeatText(res: Resources, repeat: Repeat): String = when (repeat.unit) {
 fun repeatLongText(res: Resources, repeat: Repeat, date: LocalDate): String {
     val often = repeatText(res, repeat)
     return when (repeat.unit) {
-        RepeatUnit.DAY -> often
+        RepeatUnit.DAY, RepeatUnit.DAYS -> often
         RepeatUnit.WEEKDAY -> res.getString(R.string.repeat_weekdays_long, often)
         RepeatUnit.WEEK -> res.getString(R.string.repeat_on, often, date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()))
         RepeatUnit.MONTH -> res.getString(R.string.repeat_on_the, often, ordinal(repeat.anchorDay))
@@ -169,6 +177,10 @@ fun ordinal(n: Int): String {
     }
     return "$n$suffix"
 }
+
+/** Every reminder of a task: "At the time, 1 hour before". */
+fun remindersText(res: Resources, minutes: List<Int>): String =
+    if (minutes.isEmpty()) res.getString(R.string.no_reminder) else minutes.joinToString(", ") { reminderText(res, it) }
 
 /** When a reminder shows: "At the time", "15 minutes before", "1 hour before", "1 day before". */
 fun reminderText(res: Resources, minutes: Int): String = when {

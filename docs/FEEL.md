@@ -96,4 +96,6 @@ These are familiar and free in those apps, and planned for later TaskWright vers
   reminder, from the reminder or the task sheet. No change to permissions.
 - **0.3.0:** sections in a list, which fold, and your own order by dragging tasks by a handle, also between sections. No
   change to permissions.
+- **0.4.0:** dates, repeats, priorities, lists and labels typed in the title, several reminders on a task, repeating on chosen days,
+  and labels with a page each. No change to permissions.
 - **Later:** see "Not yet" above, plus import from Todoist and TickTick exports.
