@@ -3,8 +3,10 @@ TaskWright keeps your to-dos, due dates and reminders in one place. Today shows 
 What it does:
 * An Inbox and your own lists, with colours
 * Due dates and times, priorities 1 to 4, descriptions and sub-tasks
-* Reminders at the time or a while before, which still ring after a restart, an update or a change of time zone, and snooze for 10 minutes, an hour or until tomorrow
-* Repeating tasks: every day, weekday, week, month or year, or every so many of those
+* Type the date with the task, such as "Call Sam tomorrow 5pm"
+* Labels to group tasks from different lists
+* Several reminders on a task, at the time or a while before, which still ring after a restart, an update or a change of time zone, and snooze for 10 minutes, an hour or until tomorrow
+* Repeating tasks: every day, weekday, week, month or year, on chosen days of the week, or every so many of those
 * Sections inside a list, which fold, and your own order by dragging tasks
 * Today and Upcoming, with a week strip
 * Quick add, swipe and long-press actions, sort and search

@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
@@ -97,6 +98,8 @@ fun DetailSheet(
     taskId: String,
     vm: DetailViewModel,
     lists: List<TaskList>,
+    /** Labels in use on any task, to choose from. */
+    knownLabels: List<String>,
     onClose: () -> Unit,
     onTrashed: (String) -> Unit,
 ) {
@@ -121,6 +124,7 @@ fun DetailSheet(
     var listMenu by remember { mutableStateOf(false) }
     var reminderMenu by remember { mutableStateOf(false) }
     var snoozeMenu by remember { mutableStateOf(false) }
+    var labelsDialog by rememberSaveable { mutableStateOf(false) }
     var dateSheet by rememberSaveable { mutableStateOf(false) }
     val today = LocalToday.current
     val context = LocalContext.current
@@ -279,7 +283,8 @@ fun DetailSheet(
                 val minute = LocalMinute.current
                 val now = remember(minute, today, s.snoozedUntil) { System.currentTimeMillis() }
                 val own = if (d != null && sc.time != null && sc.reminder != null && !done) {
-                    ReminderTimes.at(d, sc.time, sc.reminder, ZoneId.systemDefault())
+                    // The first of its reminders; once that has rung there is something to snooze.
+                    ReminderTimes.at(d, sc.time, sc.reminders.last(), ZoneId.systemDefault())
                 } else {
                     null
                 }
@@ -301,7 +306,7 @@ fun DetailSheet(
                             )
                             Column(Modifier.padding(start = 16.dp)) {
                                 Text(
-                                    sc.reminder?.let { reminderText(res, it) } ?: stringResource(R.string.no_reminder),
+                                    remindersText(res, sc.reminders),
                                     color = if (sc.reminder == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                 )
                                 if (snoozedUntil != null) {
@@ -315,11 +320,14 @@ fun DetailSheet(
                             }
                         }
                         DropdownMenu(expanded = reminderMenu, onDismissRequest = { reminderMenu = false }) {
-                            ReminderMenuItems(sc.reminder) {
-                                reminderMenu = false
-                                if (it != null && sc.reminder == null) ask.reminderSet()
-                                vm.setReminder(it)
-                            }
+                            ReminderMenuItems(
+                                current = sc.reminders,
+                                onNone = { reminderMenu = false; vm.clearReminders() },
+                                onToggle = {
+                                    if (sc.reminder == null) ask.reminderSet()
+                                    vm.toggleReminder(it)
+                                },
+                            )
                         }
                     }
                     if (canSnooze) {
@@ -386,6 +394,17 @@ fun DetailSheet(
                         PriorityMenuItems(current = s.priority, onPick = { vm.setPriority(it); priorityMenu = false })
                     }
                 }
+                AssistChip(
+                    onClick = { labelsDialog = true },
+                    label = {
+                        Text(
+                            if (s.labels.isEmpty()) stringResource(R.string.labels) else labelsText(s.labels),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null) },
+                )
             }
 
             // Sub-tasks: a simple checklist. Enter starts the next one.
@@ -448,6 +467,14 @@ fun DetailSheet(
         }
     }
 
+    if (labelsDialog) {
+        LabelsDialog(
+            current = s.labels,
+            known = knownLabels,
+            onDone = { vm.setLabels(it); labelsDialog = false },
+            onDismiss = { labelsDialog = false },
+        )
+    }
     if (dateSheet) {
         DateSheet(
             today = today,

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -81,8 +82,12 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.plainwright.task.R
 import app.plainwright.task.data.TaskList
@@ -95,8 +100,12 @@ import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.TaskSort
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
@@ -202,13 +211,17 @@ fun DateSheet(
                             headlineContent = { Text(stringResource(R.string.reminder)) },
                             leadingContent = { Icon(Icons.Outlined.Alarm, contentDescription = null) },
                             trailingContent = {
-                                Text(current.reminder?.let { reminderText(res, it) } ?: stringResource(R.string.no_reminder))
+                                Text(remindersText(res, current.reminders), modifier = Modifier.widthIn(max = 200.dp), textAlign = TextAlign.End)
                             },
                             colors = clear,
                             modifier = Modifier.clickable { reminderMenu = true },
                         )
                         DropdownMenu(expanded = reminderMenu, onDismissRequest = { reminderMenu = false }) {
-                            ReminderMenuItems(current.reminder) { reminderMenu = false; change(current.withReminder(it), false) }
+                            ReminderMenuItems(
+                                current = current.reminders,
+                                onNone = { reminderMenu = false; change(latest.withReminders(emptyList()), false) },
+                                onToggle = { change(latest.toggleReminder(it), false) },
+                            )
                         }
                     }
                 }
@@ -277,20 +290,25 @@ fun TimeDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/** The reminder choices for a dropdown menu: none, at the time, or a while before. */
+/**
+ * The reminder choices for a dropdown menu: none, at the time, or a while before. A task can have several, so tapping one
+ * ticks or unticks it and the menu stays open.
+ */
 @Composable
-fun ReminderMenuItems(current: Int?, onPick: (Int?) -> Unit) {
+fun ReminderMenuItems(current: List<Int>, onNone: () -> Unit, onToggle: (Int) -> Unit) {
     val res = LocalResources.current
     DropdownMenuItem(
         text = { Text(stringResource(R.string.no_reminder)) },
-        trailingIcon = { if (current == null) Icon(Icons.Filled.Check, contentDescription = null) },
-        onClick = { onPick(null) },
+        trailingIcon = { if (current.isEmpty()) Icon(Icons.Filled.Check, contentDescription = null) },
+        onClick = onNone,
     )
-    ReminderTimes.choices.forEach { minutes ->
+    (ReminderTimes.choices + current).distinct().sorted().forEach { minutes ->
+        val on = minutes in current
         DropdownMenuItem(
             text = { Text(reminderText(res, minutes)) },
-            trailingIcon = { if (current == minutes) Icon(Icons.Filled.Check, contentDescription = null) },
-            onClick = { onPick(minutes) },
+            trailingIcon = { if (on) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.chosen)) },
+            enabled = on || current.size < Schedule.MAX_REMINDERS,
+            onClick = { onToggle(minutes) },
         )
     }
 }
@@ -304,10 +322,13 @@ fun RepeatDialog(date: LocalDate, current: Repeat?, onPick: (Repeat?) -> Unit, o
     val res = LocalResources.current
     val presets = listOf(RepeatUnit.DAY, RepeatUnit.WEEKDAY, RepeatUnit.WEEK, RepeatUnit.MONTH, RepeatUnit.YEAR)
         .map { Repeat.starting(it, 1, date) }
-    val isPreset = current == null || current.every == 1
+    var byDay by rememberSaveable { mutableStateOf(current?.unit == RepeatUnit.DAYS) }
+    // Days as their numbers, Monday 1, so they are kept when the phone is turned.
+    var days by rememberSaveable { mutableStateOf((current?.days?.ifEmpty { null } ?: setOf(date.dayOfWeek)).map { it.value }) }
+    val isPreset = current == null || current.every == 1 || byDay
     var custom by rememberSaveable { mutableStateOf(!isPreset) }
     var every by rememberSaveable { mutableIntStateOf(current?.every?.coerceAtLeast(2) ?: 2) }
-    var unit by rememberSaveable { mutableStateOf(current?.unit ?: RepeatUnit.DAY) }
+    var unit by rememberSaveable { mutableStateOf(current?.unit?.takeIf { it != RepeatUnit.DAYS } ?: RepeatUnit.DAY) }
     var unitMenu by remember { mutableStateOf(false) }
 
     @Composable
@@ -329,14 +350,16 @@ fun RepeatDialog(date: LocalDate, current: Repeat?, onPick: (Repeat?) -> Unit, o
         title = { Text(stringResource(R.string.repeat)) },
         text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-                Choice(stringResource(R.string.repeat_never), selected = !custom && current == null) { onPick(null) }
+                Choice(stringResource(R.string.repeat_never), selected = !custom && !byDay && current == null) { onPick(null) }
                 presets.forEach { rule ->
                     Choice(
                         repeatLongText(res, rule, date),
-                        selected = !custom && current != null && current.every == 1 && current.unit == rule.unit,
+                        selected = !custom && !byDay && current != null && current.every == 1 && current.unit == rule.unit,
                     ) { onPick(rule) }
                 }
-                Choice(stringResource(R.string.repeat_custom), selected = custom) { custom = true }
+                Choice(stringResource(R.string.repeat_chosen_days), selected = byDay) { byDay = true; custom = false }
+                if (byDay) DayPicker(days, onChange = { days = it })
+                Choice(stringResource(R.string.repeat_custom), selected = custom) { custom = true; byDay = false }
                 if (custom) {
                     Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.repeat_every))
@@ -353,7 +376,7 @@ fun RepeatDialog(date: LocalDate, current: Repeat?, onPick: (Repeat?) -> Unit, o
                                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
                             }
                             DropdownMenu(expanded = unitMenu, onDismissRequest = { unitMenu = false }) {
-                                RepeatUnit.entries.forEach { u ->
+                                RepeatUnit.entries.filter { it != RepeatUnit.DAYS }.forEach { u ->
                                     DropdownMenuItem(
                                         text = { Text(unitName(res, u, every)) },
                                         trailingIcon = { if (u == unit) Icon(Icons.Filled.Check, contentDescription = null) },
@@ -374,9 +397,44 @@ fun RepeatDialog(date: LocalDate, current: Repeat?, onPick: (Repeat?) -> Unit, o
         },
         confirmButton = {
             if (custom) TextButton(onClick = { onPick(Repeat.starting(unit, every, date)) }) { Text(stringResource(R.string.ok)) }
+            if (byDay) {
+                TextButton(
+                    onClick = { onPick(Repeat.onDays(days.map(DayOfWeek::of).toSet(), current?.takeIf { it.unit == RepeatUnit.DAYS }?.every ?: 1, date)) },
+                    enabled = days.isNotEmpty(),
+                ) { Text(stringResource(R.string.ok)) }
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** The seven days of the week in a row, starting as the phone's calendar does; tap one to add it or take it away. */
+@Composable
+private fun DayPicker(chosen: List<Int>, onChange: (List<Int>) -> Unit) {
+    val locale = Locale.getDefault()
+    val first = remember { WeekFields.of(locale).firstDayOfWeek }
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        (0L until 7L).map { first.plus(it) }.forEach { day ->
+            val on = day.value in chosen
+            val name = day.getDisplayName(TextStyle.FULL, locale)
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .toggleable(value = on, role = Role.Checkbox) { onChange(if (on) chosen - day.value else chosen + day.value) }
+                    .semantics { contentDescription = name },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    day.getDisplayName(TextStyle.NARROW, locale),
+                    modifier = Modifier.clearAndSetSemantics {},
+                    fontWeight = FontWeight.Bold,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
 }
 
 /** "days", "weeks" and so on, matching [count]. */
@@ -384,7 +442,7 @@ private fun unitName(res: Resources, unit: RepeatUnit, count: Int): String = res
     when (unit) {
         RepeatUnit.DAY -> R.plurals.unit_days
         RepeatUnit.WEEKDAY -> R.plurals.unit_weekdays
-        RepeatUnit.WEEK -> R.plurals.unit_weeks
+        RepeatUnit.WEEK, RepeatUnit.DAYS -> R.plurals.unit_weeks
         RepeatUnit.MONTH -> R.plurals.unit_months
         RepeatUnit.YEAR -> R.plurals.unit_years
     },

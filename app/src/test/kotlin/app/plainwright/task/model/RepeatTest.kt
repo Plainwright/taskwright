@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 class RepeatTest {
@@ -131,7 +132,7 @@ class RepeatTest {
         RepeatUnit.entries.forEach { unit ->
             listOf(1, 2, 5).forEach { every ->
                 listOf("2024-02-29", "2026-01-31", "2026-12-15", "2026-12-16", "2026-12-17", "2027-05-31").forEach { due ->
-                    val rule = Repeat.starting(unit, every, d(due))
+                    val rule = if (unit == RepeatUnit.DAYS) Repeat.onDays(setOf(DayOfWeek.TUESDAY, DayOfWeek.SUNDAY), every, d(due)) else Repeat.starting(unit, every, d(due))
                     val next = rule.next(d(due), today)
                     assertTrue("$rule from $due", next.isAfter(today) && next.isAfter(d(due)))
                 }

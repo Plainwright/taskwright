@@ -19,7 +19,12 @@ data class Schedule(
     val time: Int? = null,
     val reminder: Int? = null,
     val repeat: Repeat? = null,
+    /** More reminders than [reminder], in minutes before the time as well. */
+    val alsoRemind: List<Int> = emptyList(),
 ) {
+    /** Every reminder, the one closest to the time first. */
+    val reminders: List<Int> get() = (listOfNotNull(reminder) + alsoRemind).distinct().sorted()
+
     val date: LocalDate? get() = due?.let(LocalDate::ofEpochDay)
 
     /** A new day, keeping the time, reminder and repeat; the repeat counts from the new day. No day clears them all. */
@@ -35,14 +40,23 @@ data class Schedule(
      * is put on [today].
      */
     fun withTime(minutes: Int?, today: LocalDate): Schedule {
-        if (minutes == null) return copy(time = null, reminder = null)
+        if (minutes == null) return copy(time = null, reminder = null, alsoRemind = emptyList())
         require(minutes in 0 until MINUTES_PER_DAY) { "time must be within the day" }
         val base = if (due == null) withDate(today.toEpochDay()) else this
         return base.copy(time = minutes, reminder = if (time == null) ReminderTimes.AT_TIME else reminder)
     }
 
-    /** A reminder [minutes] before the time, or none. Without a time there is nothing to remind at. */
-    fun withReminder(minutes: Int?): Schedule = if (time == null) copy(reminder = null) else copy(reminder = minutes)
+    /** One reminder [minutes] before the time, or none. Without a time there is nothing to remind at. */
+    fun withReminder(minutes: Int?): Schedule = withReminders(listOfNotNull(minutes))
+
+    /** These reminders and no others, each so many minutes before the time. */
+    fun withReminders(minutes: List<Int>): Schedule {
+        val all = if (time == null) emptyList() else minutes.distinct().sorted().take(MAX_REMINDERS)
+        return copy(reminder = all.firstOrNull(), alsoRemind = all.drop(1))
+    }
+
+    /** Adds the reminder [minutes] before the time, or takes it away if it is there. */
+    fun toggleReminder(minutes: Int): Schedule = withReminders(if (minutes in reminders) reminders - minutes else reminders + minutes)
 
     /**
      * A repeat, or none. A task with no day starts today; one set to repeat on weekdays that falls on a weekend
@@ -52,15 +66,19 @@ data class Schedule(
         if (rule == null) return copy(repeat = null)
         var start = date ?: today
         if (rule.unit == RepeatUnit.WEEKDAY) start = Repeat.weekdayOnOrAfter(start)
+        // Chosen days start on the first of them from there.
+        if (rule.unit == RepeatUnit.DAYS) while (start.dayOfWeek !in rule.days) start = start.plusDays(1)
         return copy(due = start.toEpochDay(), repeat = rule.anchoredTo(start))
     }
 
     companion object {
         const val MINUTES_PER_DAY = 24 * 60
+        const val MAX_REMINDERS = 5
     }
 }
 
-val Task.schedule: Schedule get() = Schedule(due, dueTime, reminder, Repeat.parse(repeatRule))
+val Task.schedule: Schedule
+    get() = Schedule(due, dueTime, reminder, Repeat.parse(repeatRule), alsoRemind?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty())
 
 /**
  * This task with [s] as its day, time, reminder and repeat, tidied by the rules above. A new day, time or reminder
@@ -70,11 +88,13 @@ fun Task.withSchedule(s: Schedule): Task {
     val due = s.due
     val time = if (due == null) null else s.time
     val reminder = if (time == null) null else s.reminder
-    val moved = due != this.due || time != dueTime || reminder != this.reminder
+    val also = if (reminder == null) null else s.reminders.filter { it != reminder }.ifEmpty { null }?.joinToString(",")
+    val moved = due != this.due || time != dueTime || reminder != this.reminder || also != alsoRemind
     return copy(
         due = due,
         dueTime = time,
         reminder = reminder,
+        alsoRemind = also,
         repeatRule = if (due == null) null else s.repeat?.encode(),
         snoozedUntil = if (moved) null else snoozedUntil,
     )
@@ -133,12 +153,27 @@ object ReminderTimes {
         return if (snoozed != null && snoozed > own) snoozed else own
     }
 
-    /** When [task]'s reminder is set for, leaving any snooze aside; null as for [at]. */
+    /**
+     * Every moment [task] should remind at, by a key that tells them apart: "" is the reminder closest to its time, "/60" the
+     * one an hour before, and [SNOOZED] a snoozed one. Empty as [at] is null.
+     */
+    fun all(task: Task, zone: ZoneId = ZoneId.systemDefault()): Map<String, Long> {
+        val first = own(task, zone) ?: return emptyMap()
+        val due = task.due ?: return emptyMap()
+        val time = task.dueTime ?: return emptyMap()
+        val times = task.schedule.reminders.associate { before -> (if (before == task.reminder) "" else "/$before") to at(due, time, before, zone) }
+        val snoozed = task.snoozedUntil?.takeIf { it > first } ?: return times
+        return times + (SNOOZED to snoozed)
+    }
+
+    const val SNOOZED = "/z"
+
+    /** When [task]'s first reminder is set for, leaving any snooze aside; null as for [at]. */
     fun own(task: Task, zone: ZoneId = ZoneId.systemDefault()): Long? {
         if (task.completedAt != null || task.deletedAt != null) return null
         val due = task.due ?: return null
         val time = task.dueTime ?: return null
-        val before = task.reminder ?: return null
+        val before = task.schedule.reminders.lastOrNull() ?: return null
         return at(due, time, before, zone)
     }
 }

@@ -3,6 +3,28 @@
 Everything added, changed or removed in TaskWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.4.0] - 2026-12-23
+
+Type the date with the task, more than one reminder, chosen days of the week, and labels.
+
+### Added
+- **Dates in the title.** Type "Call Sam tomorrow 5pm" in quick add and the task is due tomorrow at 5 PM, called "Call Sam".
+  It knows days, dates, "in 3 days", "next week", times and repeats such as "every mon and thu". Also p1 to p4 for the
+  priority, #List for one of your lists and @label for a label. What it read is coloured as you type; Keep as text leaves the
+  words alone. All of it happens on the phone.
+- **More than one reminder** on a task, up to five: tick as many as you like, such as 1 day before and at the time.
+- **Repeat on chosen days**, such as every Monday and Thursday, in Repeat.
+- **Labels**, to group tasks from different lists. Add them in the task, in its long-press menu, or with @ in quick add.
+  Browse lists every label; tap one for its tasks, and rename or remove it from its ⋮. Search finds labels too.
+- Backups hold all of this. Backups from older versions still open, and 0.3.0 can read these.
+
+### Development
+- The database moves to version 5: a task's extra reminders and its labels. Tasks are kept as they are.
+- 22 new unit tests, with dozens of titles to read a date from, and dozens to leave alone.
+
+### Permissions
+- No change since 0.3.0. Still no internet access.
+
 ## [0.3.0] - 2026-12-23
 
 Sections inside a list, and your own order by dragging.

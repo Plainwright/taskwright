@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.plainwright.task.TaskWrightApp
 import app.plainwright.task.data.Task
+import app.plainwright.task.model.Labels
 import app.plainwright.task.model.Schedule
 import app.plainwright.task.model.SnoozeChoice
 import app.plainwright.task.model.Subtask
@@ -40,6 +41,7 @@ data class DetailState(
     val schedule: Schedule = Schedule(),
     val priority: Int = 0,
     val listId: String = "",
+    val labels: List<String> = emptyList(),
     val completedAt: Long? = null,
     /** When the snoozed reminder shows again, or null; see [app.plainwright.task.model.Snooze]. */
     val snoozedUntil: Long? = null,
@@ -82,6 +84,7 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
                     schedule = task.schedule,
                     priority = task.priority,
                     listId = task.listId,
+                    labels = Labels.parse(task.labels),
                     completedAt = task.completedAt,
                     snoozedUntil = task.snoozedUntil,
                 )
@@ -115,7 +118,9 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
     fun setTitle(value: String) = change { it.copy(title = value.replace('\n', ' ')) }
     fun setNotes(value: String) = change { it.copy(notes = value) }
     fun setSchedule(value: Schedule) = change { it.copy(schedule = value) }
-    fun setReminder(minutes: Int?) = change { it.copy(schedule = it.schedule.withReminder(minutes)) }
+    fun toggleReminder(minutes: Int) = change { it.copy(schedule = it.schedule.toggleReminder(minutes)) }
+    fun clearReminders() = change { it.copy(schedule = it.schedule.withReminders(emptyList())) }
+    fun setLabels(value: List<String>) = change { it.copy(labels = value) }
     fun setPriority(value: Int) = change { it.copy(priority = value) }
     fun setList(value: String) = change { it.copy(listId = value) }
 
@@ -189,7 +194,7 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
             // A new day, time or reminder, or ticking the task off, ends a snooze, as it does when saved.
             val a = old.schedule
             val b = new.schedule
-            val moved = a.due != b.due || a.time != b.time || a.reminder != b.reminder
+            val moved = a.due != b.due || a.time != b.time || a.reminders != b.reminders
             if (moved || new.completedAt != null) new.copy(snoozedUntil = null) else new
         }
         dirty = true
@@ -212,6 +217,7 @@ class DetailViewModel(app: Application) : AndroidViewModel(app) {
                     subtasks = Subtasks.format(s.subtasks.map { Subtask(it.text, it.done) }),
                     priority = s.priority,
                     listId = s.listId,
+                    labels = Labels.format(s.labels),
                     // In another list it comes last, under no section.
                     sectionId = stored.sectionId.takeIf { stored.listId == s.listId },
                     position = if (stored.listId == s.listId) stored.position else System.currentTimeMillis().toDouble(),

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import app.plainwright.task.R
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
+import app.plainwright.task.model.Labels
 import app.plainwright.task.model.Subtasks
 import app.plainwright.task.model.isCompleted
 import kotlinx.coroutines.launch
@@ -157,7 +158,8 @@ private fun RowContent(
             // Where the heading already says the day, a time is still worth showing, and the repeat mark.
             val showWhen = due != null && (showDue || task.dueTime != null)
             val repeats = due != null && task.repeatRule != null
-            val hasMeta = showWhen || repeats || allSubs > 0
+            val labels = Labels.parse(task.labels)
+            val hasMeta = showWhen || repeats || allSubs > 0 || labels.isNotEmpty()
             if (hasMeta || showList) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -185,6 +187,16 @@ private fun RowContent(
                             }
                         }
                         if (allSubs > 0) Meta(Icons.Outlined.Checklist, "$doneSubs/$allSubs", muted)
+                        if (labels.isNotEmpty()) {
+                            Text(
+                                labelsText(labels),
+                                modifier = Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (done) muted else MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     if (showList) ListTag(list, Modifier.widthIn(max = 160.dp))
                 }

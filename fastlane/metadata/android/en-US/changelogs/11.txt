@@ -1,0 +1,5 @@
+New in 0.4.0:
+* Type "Call Sam tomorrow 5pm" and the date is set
+* More than one reminder on a task
+* Repeat on chosen days, such as Monday and Thursday
+* Labels

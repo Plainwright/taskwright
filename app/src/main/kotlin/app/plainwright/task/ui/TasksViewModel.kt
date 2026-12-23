@@ -13,6 +13,7 @@ import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Backup
 import app.plainwright.task.model.BackupContents
+import app.plainwright.task.model.Labels
 import app.plainwright.task.model.ReadResult
 import app.plainwright.task.model.ReminderTimes
 import app.plainwright.task.model.RestoreMode
@@ -103,6 +104,7 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
         priority: Int,
         listId: String,
         sectionId: String? = null,
+        labels: List<String> = emptyList(),
     ) = tw.scope.launch {
         val now = System.currentTimeMillis()
         dao.upsert(
@@ -113,6 +115,7 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
                 title = title.trim(),
                 notes = notes.trim(),
                 priority = priority,
+                labels = Labels.format(labels),
                 createdAt = now,
                 updatedAt = now,
             ).withSchedule(schedule),
@@ -134,6 +137,11 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setPriority(ids: Set<String>, priority: Int) =
         launch { dao.setPriority(ids.toList(), priority, System.currentTimeMillis()) }
+
+    fun setLabels(id: String, labels: List<String>) = launch { dao.setLabels(id, Labels.format(labels), System.currentTimeMillis()) }
+
+    /** Calls a label [to] on every task that has it, or takes it off them when that is null. The tasks stay. */
+    fun renameLabel(from: String, to: String?) = launch { dao.renameLabel(from, to, System.currentTimeMillis()) }
 
     fun setList(ids: Set<String>, listId: String) = launch { dao.setList(ids.toList(), listId, System.currentTimeMillis()) }
 
@@ -297,7 +305,7 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
                     Widgets.refreshAll(tw)
                 }
                 val now = System.currentTimeMillis()
-                if (plan.tasks.any { (ReminderTimes.at(it) ?: 0) > now }) _restoredReminders.send(Unit)
+                if (plan.tasks.any { task -> ReminderTimes.all(task).values.any { it > now } }) _restoredReminders.send(Unit)
                 when (mode) {
                     RestoreMode.REPLACE -> res.getQuantityString(R.plurals.restore_replaced, plan.added, plan.added)
                     RestoreMode.MERGE ->

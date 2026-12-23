@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.plainwright.common.theme.PlainwrightTheme
 import app.plainwright.task.data.TaskList
+import app.plainwright.task.model.Labels
 import app.plainwright.task.model.Sharing
 import app.plainwright.task.ui.LocalToday
 import app.plainwright.task.ui.QuickAddSheet
@@ -43,21 +44,23 @@ class AddActivity : ComponentActivity() {
                 ProvideClock { ReminderAskHost {
                     val vm: TasksViewModel = viewModel()
                     val lists by vm.lists.collectAsStateWithLifecycle()
+                    val tasks by vm.tasks.collectAsStateWithLifecycle()
                     val today = LocalToday.current
                     QuickAddSheet(
                         today = today,
                         lists = lists,
+                        knownLabels = Labels.inUse(tasks.orEmpty()).map { it.first },
                         initialDue = if (view == Views.TODAY) today.toEpochDay() else null,
                         initialListId = view?.let(Views::listId) ?: TaskList.INBOX_ID,
                         initialTitle = shared?.title.orEmpty(),
                         initialNotes = shared?.notes.orEmpty(),
                         // Shared text is one task; from the home screen, add as many as you like.
                         keepOpen = !sharing,
-                        onAdd = { title, notes, schedule, priority, listId ->
+                        onAdd = { title, notes, schedule, priority, listId, labels ->
                             // A list deleted since the widget was drawn can't take tasks; the Inbox always can.
                             val list = lists.firstOrNull { it.id == listId }
                             val target = list?.id ?: TaskList.INBOX_ID
-                            vm.addTask(title, notes, schedule, priority, target)
+                            vm.addTask(title, notes, schedule, priority, target, labels = labels)
                             Toast.makeText(this, getString(R.string.added_to, Widgets.listTitle(this, list)), Toast.LENGTH_SHORT).show()
                             if (sharing) finish()
                         },
