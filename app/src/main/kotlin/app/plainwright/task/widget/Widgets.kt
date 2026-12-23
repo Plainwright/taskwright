@@ -14,6 +14,7 @@ import app.plainwright.task.Launch
 import app.plainwright.task.MainActivity
 import app.plainwright.task.R
 import app.plainwright.task.TaskWrightApp
+import app.plainwright.task.data.Section
 import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.TaskSort
@@ -46,7 +47,7 @@ object Widgets {
         app.scope.launch {
             if (ids(app).isEmpty() || !following.compareAndSet(false, true)) return@launch
             val dao = app.database.tasks()
-            combine(dao.observeTasks(), dao.observeLists()) { _, _ -> }
+            combine(dao.observeTasks(), dao.observeLists(), dao.observeSections()) { _, _, _ -> }
                 .debounce(300)
                 .collect { refreshAll(app) }
         }
@@ -69,9 +70,10 @@ object Widgets {
         val dao = app.database.tasks()
         val tasks = dao.tasksNow()
         val lists = dao.listsNow()
+        val sections = dao.sectionsNow()
         val today = today(System.currentTimeMillis())
         val sort = app.settings.sort
-        ids.forEach { id -> manager.updateAppWidget(id, views(context, id, page(context, id, tasks, lists, today, sort))) }
+        ids.forEach { id -> manager.updateAppWidget(id, views(context, id, page(context, id, tasks, lists, today, sort, sections))) }
         // The collection APIs that replace these need Android 12; these still work on every version TaskWright runs on.
         @Suppress("DEPRECATION")
         manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
@@ -84,14 +86,22 @@ object Widgets {
     }
 
     /** The page widget [id] shows: Today until a list is picked, and Today again if that list is deleted. */
-    fun page(context: Context, id: Int, tasks: List<Task>, lists: List<TaskList>, today: LocalDate, sort: TaskSort): Page {
+    fun page(
+        context: Context,
+        id: Int,
+        tasks: List<Task>,
+        lists: List<TaskList>,
+        today: LocalDate,
+        sort: TaskSort,
+        sections: List<Section>,
+    ): Page {
         val byId = lists.associateBy { it.id }
         val chosen = viewOf(context, id)
         val listId = Views.listId(chosen)
         return if (listId == null || (listId !in byId && listId != TaskList.INBOX_ID)) {
             Page(Views.TODAY, context.getString(R.string.today), widgetTasks(tasks, null, today, sort), byId)
         } else {
-            Page(chosen, listTitle(context, byId[listId]), widgetTasks(tasks, listId, today, sort), byId)
+            Page(chosen, listTitle(context, byId[listId]), widgetTasks(tasks, listId, today, sort, sections), byId)
         }
     }
 

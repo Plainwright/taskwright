@@ -70,7 +70,6 @@ These are the parts of those apps that TaskWright removes on purpose:
 
 These are familiar and free in those apps, and planned for later TaskWright versions:
 
-- Sections inside a list (with their own count and a way to fold them), and dragging tasks into your own order.
 - Board and calendar layouts, and a few-days-at-a-time layout for Upcoming.
 - More than one reminder on a task, and repeats on several days of the week (every Monday and Thursday).
 - Labels and filters, comments on a task, and typing dates in the title ("tomorrow").
@@ -95,4 +94,6 @@ These are familiar and free in those apps, and planned for later TaskWright vers
   own key and comes with a SHA-256 checksum, and the store listing is in `fastlane/`. No change to permissions.
 - **0.2.0:** a backup file, saved and restored through Android's file picker, with merge or replace; and snoozing a
   reminder, from the reminder or the task sheet. No change to permissions.
+- **0.3.0:** sections in a list, which fold, and your own order by dragging tasks by a handle, also between sections. No
+  change to permissions.
 - **Later:** see "Not yet" above, plus import from Todoist and TickTick exports.

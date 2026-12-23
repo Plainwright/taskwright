@@ -117,7 +117,11 @@ interface TaskDao {
         inBatches(ids) { setPriorityBatch(it, priority, now) }
     }
 
-    @Query("UPDATE tasks SET listId = :listId, updatedAt = :now WHERE id IN (:ids)")
+    /** Moves tasks to another list, last in it and under no section. Ones already there stay where they are. */
+    @Query(
+        "UPDATE tasks SET listId = :listId, sectionId = NULL, position = :now, updatedAt = :now " +
+            "WHERE id IN (:ids) AND listId != :listId",
+    )
     suspend fun setListBatch(ids: List<String>, listId: String, now: Long)
 
     @Transaction
@@ -136,10 +140,11 @@ interface TaskDao {
     @Query("UPDATE tasks SET deletedAt = :at WHERE listId = :listId AND deletedAt IS NULL")
     suspend fun moveListToTrash(listId: String, at: Long)
 
-    /** Brings tasks back. A task whose list was deleted meanwhile goes back to the Inbox. */
+    /** Brings tasks back. A task whose list was deleted meanwhile goes back to the Inbox, and one whose section was, to none. */
     @Query(
         "UPDATE tasks SET deletedAt = NULL, " +
-            "listId = CASE WHEN listId IN (SELECT id FROM lists) THEN listId ELSE '" + TaskList.INBOX_ID + "' END " +
+            "listId = CASE WHEN listId IN (SELECT id FROM lists) THEN listId ELSE '" + TaskList.INBOX_ID + "' END, " +
+            "sectionId = CASE WHEN sectionId IN (SELECT id FROM sections) THEN sectionId ELSE NULL END " +
             "WHERE id IN (:ids)",
     )
     suspend fun restoreBatch(ids: List<String>)
@@ -182,19 +187,29 @@ interface TaskDao {
     @Query("DELETE FROM lists")
     suspend fun deleteAllLists()
 
-    /** Replace from a backup: every task and list on the phone goes, and [lists] and [tasks] take their place. */
+    /** Every section, for a backup. */
+    @Query("SELECT * FROM sections ORDER BY position")
+    suspend fun allSections(): List<Section>
+
+    @Query("DELETE FROM sections")
+    suspend fun deleteAllSections()
+
+    /** Replace from a backup: every task, list and section on the phone goes, and these take their place. */
     @Transaction
-    suspend fun replaceAll(lists: List<TaskList>, tasks: List<Task>) {
+    suspend fun replaceAll(lists: List<TaskList>, tasks: List<Task>, sections: List<Section>) {
         deleteAllTasks()
         deleteAllLists()
+        deleteAllSections()
         upsertLists(lists)
+        upsertSections(sections)
         upsertAll(tasks)
     }
 
-    /** Merge from a backup: [lists] and [tasks] are written over the ones with the same id, or added. */
+    /** Merge from a backup: these are written over the ones with the same id, or added. */
     @Transaction
-    suspend fun writeAll(lists: List<TaskList>, tasks: List<Task>) {
+    suspend fun writeAll(lists: List<TaskList>, tasks: List<Task>, sections: List<Section>) {
         if (lists.isNotEmpty()) upsertLists(lists)
+        if (sections.isNotEmpty()) upsertSections(sections)
         if (tasks.isNotEmpty()) upsertAll(tasks)
     }
 
@@ -217,6 +232,59 @@ interface TaskDao {
     suspend fun deleteList(id: String, at: Long) {
         if (id == TaskList.INBOX_ID) return
         moveListToTrash(id, at)
+        deleteSectionsOf(id)
         deleteListRow(id)
+    }
+
+    // Sections, and your own order
+
+    @Query("SELECT * FROM sections ORDER BY position, createdAt")
+    fun observeSections(): Flow<List<Section>>
+
+    /** Every section now, for home-screen widgets. Blocks: call it off the main thread. */
+    @Query("SELECT * FROM sections ORDER BY position, createdAt")
+    fun sectionsNow(): List<Section>
+
+    @Upsert
+    suspend fun upsertSections(sections: List<Section>)
+
+    @Query("UPDATE sections SET name = :name, updatedAt = :now WHERE id = :id")
+    suspend fun renameSection(id: String, name: String, now: Long)
+
+    /** Folding a section is how you look at it, not a change to it, so it doesn't count as one. */
+    @Query("UPDATE sections SET collapsed = :collapsed WHERE id = :id")
+    suspend fun setCollapsed(id: String, collapsed: Boolean)
+
+    @Query("UPDATE tasks SET sectionId = NULL WHERE sectionId = :id")
+    suspend fun emptySection(id: String)
+
+    @Query("DELETE FROM sections WHERE id = :id")
+    suspend fun deleteSectionRow(id: String)
+
+    @Query("DELETE FROM sections WHERE listId = :listId")
+    suspend fun deleteSectionsOf(listId: String)
+
+    /** Deletes a heading. Its tasks stay in the list, under no section. */
+    @Transaction
+    suspend fun deleteSection(id: String) {
+        emptySection(id)
+        deleteSectionRow(id)
+    }
+
+    /** Puts a task under [sectionId] of its list, or under none, as the last one. */
+    @Query("UPDATE tasks SET sectionId = :sectionId, position = :now, updatedAt = :now WHERE id = :id")
+    suspend fun setSection(id: String, sectionId: String?, now: Long)
+
+    @Query("UPDATE tasks SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: String, position: Double)
+
+    @Query("UPDATE tasks SET sectionId = :sectionId, updatedAt = :now WHERE id = :id")
+    suspend fun setSectionOnly(id: String, sectionId: String?, now: Long)
+
+    /** A task was dragged: under [sectionId] now, with [positions] as [app.plainwright.task.model.TaskOrder.place] gave. */
+    @Transaction
+    suspend fun arrange(id: String, sectionId: String?, positions: Map<String, Double>, now: Long) {
+        setSectionOnly(id, sectionId, now)
+        positions.forEach { (task, position) -> setPosition(task, position) }
     }
 }

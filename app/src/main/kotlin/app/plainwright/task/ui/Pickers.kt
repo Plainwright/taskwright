@@ -515,6 +515,7 @@ fun DisplaySheet(
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.selectableGroup()) {
                         listOf(
+                            TaskSort.MANUAL to R.string.sort_manual,
                             TaskSort.DUE to R.string.sort_due,
                             TaskSort.PRIORITY to R.string.sort_priority,
                             TaskSort.CREATED to R.string.sort_created,

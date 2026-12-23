@@ -3,6 +3,26 @@
 Everything added, changed or removed in TaskWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.3.0] - 2026-12-23
+
+Sections inside a list, and your own order by dragging.
+
+### Added
+- **Sections.** Add section in a list's ⋮ menu puts a heading in it. Tap a heading to fold it or open it again, + adds a
+  task under it, and its ⋯ renames it, moves it up or down, or deletes it. Deleting a section keeps its tasks in the list.
+- Move a task to a section with Move to section in its long-press menu.
+- **My order**, under Sorting in Display: every task in a list then has a handle at its right. Hold it and drag to put the
+  task where you want it, also into another section. New tasks come last. TalkBack offers Move up and Move down instead.
+- List widgets and shared lists follow the sections and your order. A shared list names its sections.
+- Backups hold sections and your order. Backups from older versions still open.
+
+### Development
+- The database moves to version 4: a table of sections, and a task's section and place. Tasks are kept as they are.
+- 8 new unit tests, one of which drags every task of a list to every place in it.
+
+### Permissions
+- No change since 0.2.0. Still no internet access.
+
 ## [0.2.0] - 2026-12-22
 
 A backup file you keep yourself, and snoozing a reminder.

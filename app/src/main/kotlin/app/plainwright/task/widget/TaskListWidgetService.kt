@@ -56,7 +56,7 @@ private class TaskRows(private val context: Context, private val widgetId: Int) 
         val today = today(now)
         val minute = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalTime().let { it.hour * 60 + it.minute }
         val is24 = DateFormat.is24HourFormat(context)
-        val page = Widgets.page(context, widgetId, dao.tasksNow(), dao.listsNow(), today, app.settings.sort)
+        val page = Widgets.page(context, widgetId, dao.tasksNow(), dao.listsNow(), today, app.settings.sort, dao.sectionsNow())
         view = page.view
         rows = page.tasks.map { task ->
             val due = task.due
