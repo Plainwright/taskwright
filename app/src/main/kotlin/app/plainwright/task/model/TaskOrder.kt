@@ -37,6 +37,17 @@ object TaskOrder {
         return Drop(head?.let { sectionOf(rows[it]) }, at - (head?.plus(1) ?: 0))
     }
 
+    /**
+     * The place among [ids] a card held at [y] would take, for a board's column: before the first task on screen whose
+     * middle is below it. [visible] are the column's tasks on screen, top to bottom, with their middles; the card held
+     * is in neither.
+     */
+    fun placeAt(ids: List<String>, visible: List<Pair<String, Float>>, y: Float): Int {
+        val next = visible.firstOrNull { (id, middle) -> middle > y && id in ids }
+        if (next != null) return ids.indexOf(next.first)
+        return visible.lastOrNull { it.first in ids }?.let { ids.indexOf(it.first) + 1 } ?: ids.size
+    }
+
     /** [rows] with [id] one row up or down, for people who don't drag. Null when it is at that end already. */
     fun shifted(rows: List<String>, id: String, down: Boolean): List<String>? {
         val from = rows.indexOf(id)

@@ -53,6 +53,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -529,7 +532,7 @@ fun ListEditDialog(
 }
 
 /**
- * The Display sheet from the top bar: show completed tasks on or off and, on lists, how to sort.
+ * The Display sheet from the top bar: show completed tasks on or off and, on lists, list or board and how to sort.
  * Changes apply straight away; Done closes the sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -540,6 +543,9 @@ fun DisplaySheet(
     sort: TaskSort?,
     onSort: (TaskSort) -> Unit,
     onDismiss: () -> Unit,
+    /** Whether the list shows as a board, or null where there is no choice. */
+    board: Boolean? = null,
+    onBoard: (Boolean) -> Unit = {},
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
@@ -549,6 +555,17 @@ fun DisplaySheet(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
+            if (board != null) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    listOf(false to R.string.show_as_list, true to R.string.show_as_board).forEachIndexed { i, (option, label) ->
+                        SegmentedButton(
+                            selected = option == board,
+                            onClick = { onBoard(option) },
+                            shape = SegmentedButtonDefaults.itemShape(i, 2),
+                        ) { Text(stringResource(label)) }
+                    }
+                }
+            }
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
                 // One control for screen readers: the row is the switch.
                 Row(

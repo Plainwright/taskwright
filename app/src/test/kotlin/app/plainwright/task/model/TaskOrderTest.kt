@@ -123,4 +123,29 @@ class TaskOrderTest {
         assertEquals(listOf("t"), plan.sections.map { it.id })
         assertTrue(plan.tasks.isEmpty())
     }
+
+    @Test
+    fun aBoardHasAColumnForEachSection() {
+        val done = task("d", 4, "s1").copy(completedAt = 9)
+        val lost = task("e", 5, "gone").copy(completedAt = 9)
+        val sections = arrayOf(section("s1", 1.0), section("s2", 2.0))
+        val columns = boardColumns(view(listOf(task("a", 1), task("b", 2, "s1"), done), *sections))
+        assertEquals(listOf(null, "s1", "s2"), columns.map { it.section?.id })
+        assertEquals(listOf("d"), columns[1].done.map { it.id })
+        // With nothing outside a section there is no column for that, unless it is the only one.
+        assertEquals(listOf("s1", "s2"), boardColumns(view(listOf(task("b", 2, "s1")), *sections)).map { it.section?.id })
+        assertEquals(listOf(null), boardColumns(view(emptyList())).map { it.section?.id })
+        assertEquals(listOf("e"), boardColumns(view(listOf(lost), *sections)).first().done.map { it.id })
+    }
+
+    @Test
+    fun aHeldCardGoesBeforeTheFirstCardBelowIt() {
+        val ids = listOf("a", "b", "c", "d")
+        val visible = listOf("b" to 100f, "c" to 200f)
+        assertEquals(1, TaskOrder.placeAt(ids, visible, 50f))
+        assertEquals(2, TaskOrder.placeAt(ids, visible, 150f))
+        // Below the last one on screen, not at the end of a column that goes on.
+        assertEquals(3, TaskOrder.placeAt(ids, visible, 250f))
+        assertEquals(0, TaskOrder.placeAt(emptyList(), emptyList(), 10f))
+    }
 }

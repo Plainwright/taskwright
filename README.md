@@ -4,7 +4,7 @@
 
 A free, open-source to-do list and planner for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
 
-> **Status: in development, version 0.4.0.** Signed APKs are on the [Releases](https://github.com/Plainwright/taskwright/releases) page. Tasks, lists with sections, your own order, due dates and times you can type in the title, reminders with snooze, repeating tasks, labels, priorities, Today, Upcoming, search, the Trash, a backup file, home-screen widgets and sharing work, laid out the way Todoist users know. The features below are the plan for Plainwright 1.0 and may change before release.
+> **Status: in development, version 0.5.0.** Signed APKs are on the [Releases](https://github.com/Plainwright/taskwright/releases) page. Tasks, lists with sections, a board view, your own order, due dates and times you can type in the title, reminders with snooze, repeating tasks, labels, priorities, Today, Upcoming, search, the Trash, a backup file, importing from Todoist, home-screen widgets and sharing work, laid out the way Todoist users know. The features below are the plan for Plainwright 1.0 and may change before release.
 > To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
 
 TaskWright keeps your to-dos, due dates and reminders in one place. Today shows what needs doing now; Upcoming shows the week ahead.
@@ -22,6 +22,7 @@ It's an alternative to apps like Todoist, TickTick.
 - A backup file you keep yourself, and restore by merging or replacing
 - Today and Upcoming views
 - Board view: drag cards between columns
+- Import from Todoist
 - Home-screen widget and search
 
 ## Permissions

@@ -143,6 +143,20 @@ fun listView(tasks: List<Task>, listId: String, sort: TaskSort, sections: List<S
     )
 }
 
+/** One column of a board: a section's open tasks and its done ones. With no [section], those under none. */
+data class BoardColumn(val section: Section?, val open: List<Task>, val done: List<Task>)
+
+/**
+ * A list as a board: a column for each section, in order. The tasks under no section come first, in a column of their
+ * own that is left out while it is empty and there are sections.
+ */
+fun boardColumns(view: ListView): List<BoardColumn> {
+    val ids = view.groups.mapNotNull { it.section?.id }.toSet()
+    val done = view.completed.groupBy { task -> task.sectionId?.takeIf { it in ids } }
+    return view.groups.map { BoardColumn(it.section, it.tasks, done[it.section?.id].orEmpty()) }
+        .filter { it.section != null || it.open.isNotEmpty() || it.done.isNotEmpty() || ids.isEmpty() }
+}
+
 /** Completed tasks grouped by the day they were done, newest day first. */
 fun completedView(tasks: List<Task>, zone: ZoneId = ZoneId.systemDefault()): List<DayGroup> =
     tasks.filter { it.isCompleted }

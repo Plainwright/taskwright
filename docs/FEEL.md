@@ -70,9 +70,8 @@ These are the parts of those apps that TaskWright removes on purpose:
 
 These are familiar and free in those apps, and planned for later TaskWright versions:
 
-- Board and calendar layouts, and a few-days-at-a-time layout for Upcoming.
-- More than one reminder on a task, and repeats on several days of the week (every Monday and Thursday).
-- Labels and filters, comments on a task, and typing dates in the title ("tomorrow").
+- A calendar layout, and a few-days-at-a-time layout for Upcoming.
+- Filters, and comments on a task.
 
 ## Versions
 
@@ -98,4 +97,5 @@ These are familiar and free in those apps, and planned for later TaskWright vers
   change to permissions.
 - **0.4.0:** dates, repeats, priorities, lists and labels typed in the title, several reminders on a task, repeating on chosen days,
   and labels with a page each. No change to permissions.
-- **Later:** see "Not yet" above, plus import from Todoist and TickTick exports.
+- **0.5.0:** a board view for lists, with sections as columns and cards to drag, and import from Todoist. No change to permissions.
+- **Later:** see "Not yet" above, plus import from TickTick.

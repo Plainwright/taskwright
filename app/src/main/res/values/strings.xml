@@ -54,6 +54,11 @@
     <string name="completed_tasks">Completed tasks</string>
     <string name="done">Done</string>
     <string name="sort">Sorting</string>
+    <!-- The two ways to show one list: its tasks under each other, or its sections side by side as columns. -->
+    <string name="show_as_list">List</string>
+    <string name="show_as_board">Board</string>
+    <string name="move_left">Move left</string>
+    <string name="move_right">Move right</string>
     <string name="sort_due">Due date</string>
     <string name="sort_priority">Priority</string>
     <string name="sort_created">Date added</string>
@@ -311,6 +316,18 @@
     <string name="back_up">Back up</string>
     <string name="restore_from_backup">Restore from backup</string>
     <string name="no_file_picker">No app on this phone can pick a file</string>
+    <string name="import_todoist">Import from Todoist</string>
+    <plurals name="import_added">
+        <item quantity="one">Added %d task from Todoist.</item>
+        <item quantity="other">Added %d tasks from Todoist.</item>
+    </plurals>
+    <plurals name="import_dates_unread">
+        <item quantity="one">%d date couldn\'t be read, so it\'s in the task\'s description.</item>
+        <item quantity="other">%d dates couldn\'t be read, so they\'re in the tasks\' descriptions.</item>
+    </plurals>
+    <string name="import_nothing_new">Everything in that file is here already</string>
+    <string name="import_not_todoist">That file isn\'t from Todoist. Pick a project exported as CSV, or a Todoist backup.</string>
+    <string name="import_failed">Couldn\'t import that file. Nothing was changed.</string>
     <plurals name="backup_saved">
         <item quantity="one">Backup saved with %d task</item>
         <item quantity="other">Backup saved with %d tasks</item>

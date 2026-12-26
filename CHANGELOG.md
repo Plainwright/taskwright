@@ -3,6 +3,27 @@
 Everything added, changed or removed in TaskWright, newest first.
 Versions follow major.minor.patch. 1.0.0 will be the first public release, as part of Plainwright 1.0.
 
+## [0.5.0] - 2026-12-26
+
+Your lists as a board, and your tasks from Todoist.
+
+### Added
+- **Board view.** Any list can show its sections side by side, as columns: Display, then Board. Hold a card and drag it to
+  another column, and in My order also to a place in it. Each list remembers how you look at it.
+- **Import from Todoist**, in Browse: pick a project exported as CSV, or a whole Todoist backup. Projects become lists, with
+  their sections, descriptions, priorities, labels, dates and repeats. Tasks under a task become its sub-tasks, and comments go in the
+  description. Importing the same file again adds nothing twice. Todoist leaves completed tasks out of these files.
+  A date TaskWright can't read, such as one in another language, stays as words in the description.
+- **Check for a new version**, in About Plainwright: opens this app's page on plainwright.app in your browser, where the newest
+  version and its download are. TaskWright itself still never goes online.
+- **Downloads for the other apps**, in the same place: each Plainwright app you can already get has a Download button.
+
+### Changed
+- **A smaller download**: about 1.7 MB instead of 3.3 MB. The code in the APK is compressed now; nothing was taken out.
+
+### Permissions
+- No change since 0.4.0. Still no internet access.
+
 ## [0.4.0] - 2026-12-23
 
 Type the date with the task, more than one reminder, chosen days of the week, and labels.
