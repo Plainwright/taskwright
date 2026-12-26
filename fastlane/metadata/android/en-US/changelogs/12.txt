@@ -1,0 +1,5 @@
+New in 0.5.0:
+* Board view: sections side by side, and drag cards between them
+* Import from Todoist
+* A smaller download
+* Check for a new version, in About

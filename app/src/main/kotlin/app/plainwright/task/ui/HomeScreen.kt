@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -197,6 +198,7 @@ fun HomeScreen(
     val sort by vm.sort.collectAsStateWithLifecycle()
     val showCompleted by vm.showCompleted.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
+    val boards by vm.boards.collectAsStateWithLifecycle()
 
     var adding by rememberSaveable { mutableStateOf(false) }
     var display by rememberSaveable { mutableStateOf(false) }
@@ -267,6 +269,9 @@ fun HomeScreen(
     }
     val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.openBackup(uri)
+    }
+    val openTodoist = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importTodoist(uri)
     }
     LaunchedEffect(vm) {
         vm.backupMessages.collect { snackbar.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) }
@@ -438,7 +443,7 @@ fun HomeScreen(
         }
 
         @Composable
-        fun row(task: Task, showList: Boolean, showDue: Boolean, modifier: Modifier, grip: (@Composable () -> Unit)? = null) = TaskRow(
+        fun row(task: Task, showList: Boolean, showDue: Boolean, modifier: Modifier, grip: (@Composable () -> Unit)? = null, gestures: Boolean = true) = TaskRow(
             task = task,
             today = today,
             list = listsById[task.listId],
@@ -450,6 +455,7 @@ fun HomeScreen(
             onSchedule = { scheduleFor = task.id },
             modifier = modifier,
             grip = grip,
+            gestures = gestures,
         )
 
         if (view == Views.UPCOMING) {
@@ -468,6 +474,23 @@ fun HomeScreen(
         // One list, section by section; only there can tasks be dragged, and only in your own order.
         val listState = rememberLazyListState()
         val lv = currentListId?.let { listView(all, it, sort, sections) }
+        if (lv != null && currentListId in boards) {
+            BoardPage(
+                view = lv,
+                ordered = sort == TaskSort.MANUAL,
+                showCompleted = showCompleted,
+                padding = padding,
+                card = { task, modifier -> row(task, showList = false, showDue = true, modifier, gestures = false) },
+                onDrop = { id, drop -> vm.drop(id, drop, lv.groups) },
+                onActions = { actionsFor = it },
+                onAdd = { addingTo = it; adding = true },
+                onAddSection = { newSection = true },
+                onRename = { renamingSection = it },
+                onMove = vm::moveSection,
+                onDelete = { deletingSection = it },
+            )
+            return@Scaffold
+        }
         val stored = lv?.let { TaskOrder.rows(it.groups) }.orEmpty()
         val drag = rememberListDrag(listState, stored)
 
@@ -500,6 +523,10 @@ fun HomeScreen(
                     onTrash = onTrash,
                     onBackUp = { pickFile { createBackup.launch(Backup.fileName(System.currentTimeMillis())) } },
                     onRestore = { pickFile { openBackup.launch(arrayOf(Backup.MIME_TYPE, "text/plain", "application/octet-stream")) } },
+                    onImport = {
+                        // File apps don't agree on what a CSV or a zip is called.
+                        pickFile { openTodoist.launch(arrayOf("text/*", "application/zip", "application/x-zip-compressed", "application/vnd.ms-excel", "application/octet-stream")) }
+                    },
                     onAbout = onAbout,
                 )
                 view == Views.TODAY -> {
@@ -640,6 +667,8 @@ fun HomeScreen(
             sort = if (currentListId != null) sort else null,
             onSort = vm::setSort,
             onDismiss = { display = false },
+            board = currentListId?.let { it in boards },
+            onBoard = { board -> currentListId?.let { vm.setBoard(it, board) } },
         )
     }
 
@@ -1076,6 +1105,7 @@ private fun LazyListScope.browse(
     onTrash: () -> Unit,
     onBackUp: () -> Unit,
     onRestore: () -> Unit,
+    onImport: () -> Unit,
     onAbout: () -> Unit,
 ) {
     item(key = "search") {
@@ -1139,6 +1169,11 @@ private fun LazyListScope.browse(
                 icon = { Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null) },
                 label = stringResource(R.string.restore_from_backup),
                 onClick = onRestore,
+            )
+            BrowseRow(
+                icon = { Icon(Icons.Outlined.FileOpen, contentDescription = null) },
+                label = stringResource(R.string.import_todoist),
+                onClick = onImport,
             )
             BrowseRow(icon = { Icon(Icons.Outlined.Info, contentDescription = null) }, label = stringResource(R.string.about_app), onClick = onAbout)
         }

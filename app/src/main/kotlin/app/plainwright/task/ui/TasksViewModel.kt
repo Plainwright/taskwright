@@ -2,6 +2,7 @@ package app.plainwright.task.ui
 
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
@@ -13,6 +14,7 @@ import app.plainwright.task.data.Task
 import app.plainwright.task.data.TaskList
 import app.plainwright.task.model.Backup
 import app.plainwright.task.model.BackupContents
+import app.plainwright.task.model.Drop
 import app.plainwright.task.model.Labels
 import app.plainwright.task.model.ReadResult
 import app.plainwright.task.model.ReminderTimes
@@ -23,6 +25,7 @@ import app.plainwright.task.model.SectionGroup
 import app.plainwright.task.model.TaskOrder
 import app.plainwright.task.model.TaskSort
 import app.plainwright.task.model.withSchedule
+import app.plainwright.task.model.Todoist
 import app.plainwright.task.model.Trash
 import app.plainwright.task.reminders.Reminders
 import app.plainwright.task.widget.Widgets
@@ -40,6 +43,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.OutputStream
+import java.time.LocalDateTime
 import java.util.UUID
 
 /** A backup that has been read and waits for the person to pick merge or replace, or to cancel. */
@@ -70,6 +74,10 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
     val sort: StateFlow<TaskSort> = _sort.asStateFlow()
     private val _showCompleted = MutableStateFlow(settings.showCompleted)
     val showCompleted: StateFlow<Boolean> = _showCompleted.asStateFlow()
+    private val _boards = MutableStateFlow(settings.boards)
+
+    /** The ids of the lists shown as a board. */
+    val boards: StateFlow<Set<String>> = _boards.asStateFlow()
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
@@ -90,6 +98,13 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
     fun setShowCompleted(value: Boolean) {
         _showCompleted.value = value
         settings.showCompleted = value
+    }
+
+    /** Shows list [listId] as a board, or as a list again. */
+    fun setBoard(listId: String, board: Boolean) {
+        val value = if (board) _boards.value + listId else _boards.value - listId
+        _boards.value = value
+        settings.boards = value
     }
 
     fun setQuery(value: String) {
@@ -199,8 +214,21 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Task [id] was dragged so that the list's rows now read [rows] (see [TaskOrder.rows]); [groups] is how it was. */
     fun arrange(rows: List<String>, id: String, groups: List<SectionGroup>) {
+        put(id, TaskOrder.drop(rows, id), groups)
+    }
+
+    /**
+     * Task [id] was let go at [drop], among the open tasks of that section. A list not in your own order puts it where
+     * its order says, so then only the section changes.
+     */
+    fun drop(id: String, drop: Drop, groups: List<SectionGroup>) {
+        if (_sort.value == TaskSort.MANUAL) return put(id, drop, groups)
+        val from = groups.firstOrNull { g -> g.tasks.any { it.id == id } } ?: return
+        if (from.section?.id != drop.sectionId) setSection(id, drop.sectionId)
+    }
+
+    private fun put(id: String, drop: Drop, groups: List<SectionGroup>) {
         val moved = groups.firstNotNullOfOrNull { g -> g.tasks.firstOrNull { it.id == id } } ?: return
-        val drop = TaskOrder.drop(rows, id)
         val others = groups.firstOrNull { it.section?.id == drop.sectionId }?.tasks.orEmpty().filter { it.id != id }
         val now = System.currentTimeMillis()
         launch { dao.arrange(id, drop.sectionId, TaskOrder.place(others, drop.index, moved, now), now) }
@@ -318,6 +346,61 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Adds the tasks in a file from Todoist: an exported project, or a backup with all of them. Nothing here is changed. */
+    fun importTodoist(uri: Uri) {
+        tw.scope.launch {
+            val app = getApplication<Application>()
+            val res = app.resources
+            val message = try {
+                val bytes = withContext(Dispatchers.IO) { readBytes(uri) }
+                val now = System.currentTimeMillis()
+                val read = bytes?.let {
+                    withContext(Dispatchers.Default) { Todoist.read(it, fileName(uri), LocalDateTime.now(), now, app.getString(R.string.inbox)) }
+                }
+                if (read == null) app.getString(R.string.import_not_todoist) else {
+                    val added = db.withTransaction {
+                        // What was imported before is left as it is now, also when it is in the Trash.
+                        val mine = dao.allTasks().map { it.id }.toSet()
+                        val tasks = read.tasks.filter { it.id !in mine }
+                        val lists = dao.allLists().map { it.id }.toSet()
+                        val sections = dao.allSections().map { it.id }.toSet()
+                        val used = tasks.map { it.listId }.toSet()
+                        val newLists = read.lists.filter { it.id !in lists && (it.id in used || read.tasks.none { t -> t.listId == it.id }) }
+                        val known = lists + newLists.map { it.id }
+                        val newSections = read.sections.filter { it.id !in sections && it.listId in known }
+                        val headings = sections + newSections.map { it.id }
+                        dao.writeAll(newLists, tasks.map { it.copy(sectionId = it.sectionId?.takeIf(headings::contains)) }, newSections)
+                        read.boards.filter { id -> newLists.any { it.id == id } }.forEach { setBoard(it, true) }
+                        tasks
+                    }
+                    withContext(Dispatchers.IO) {
+                        Reminders.sync(tw)
+                        Widgets.refreshAll(tw)
+                    }
+                    if (added.any { task -> ReminderTimes.all(task).values.any { it > now } }) _restoredReminders.send(Unit)
+                    val done = if (added.isEmpty()) app.getString(R.string.import_nothing_new)
+                    else res.getQuantityString(R.plurals.import_added, added.size, added.size)
+                    if (added.isEmpty() || read.unreadDates == 0) done
+                    else done + " " + res.getQuantityString(R.plurals.import_dates_unread, read.unreadDates, read.unreadDates)
+                }
+            } catch (e: Exception) {
+                app.getString(R.string.import_failed)
+            } catch (e: OutOfMemoryError) {
+                app.getString(R.string.import_failed)
+            }
+            _backupMessages.send(message)
+        }
+    }
+
+    /** What the app holding the file calls it, for the name of the list. */
+    private fun fileName(uri: Uri): String {
+        val resolver = getApplication<Application>().contentResolver
+        val named = runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull()
+        return named ?: uri.lastPathSegment.orEmpty()
+    }
+
     /**
      * Opens the chosen file for writing from the start. "wt" empties it first: some file apps ignore that a
      * plain "w" should, and a shorter backup written over a longer file would end in leftover bytes and be
@@ -338,7 +421,10 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The file's text, or "" when it's too big to be a TaskWright backup. */
-    private fun readText(uri: Uri): String {
+    private fun readText(uri: Uri): String = readBytes(uri)?.toString(Charsets.UTF_8).orEmpty() // "" reads as "not a backup"
+
+    /** The file, or null when it's bigger than any backup. */
+    private fun readBytes(uri: Uri): ByteArray? {
         val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: error("Can't open the file")
         input.use { stream ->
             val out = ByteArrayOutputStream()
@@ -347,9 +433,9 @@ class TasksViewModel(app: Application) : AndroidViewModel(app) {
                 val n = stream.read(buffer)
                 if (n < 0) break
                 out.write(buffer, 0, n)
-                if (out.size() > MAX_BACKUP_BYTES) return "" // read as "not a backup"
+                if (out.size() > MAX_BACKUP_BYTES) return null
             }
-            return out.toString(Charsets.UTF_8.name())
+            return out.toByteArray()
         }
     }
 

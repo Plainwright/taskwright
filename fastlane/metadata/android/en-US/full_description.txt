@@ -8,6 +8,8 @@ What it does:
 * Several reminders on a task, at the time or a while before, which still ring after a restart, an update or a change of time zone, and snooze for 10 minutes, an hour or until tomorrow
 * Repeating tasks: every day, weekday, week, month or year, on chosen days of the week, or every so many of those
 * Sections inside a list, which fold, and your own order by dragging tasks
+* A board view, with sections as columns to drag tasks between
+* Import from Todoist
 * Today and Upcoming, with a week strip
 * Quick add, swipe and long-press actions, sort and search
 * A Trash that keeps deleted tasks for 30 days

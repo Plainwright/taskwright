@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,7 +69,17 @@ fun TaskRow(
     modifier: Modifier = Modifier,
     /** What sits at the end of the card: the handle to drag it by, in your own order. */
     grip: (@Composable () -> Unit)? = null,
+    /** False on a board, where a sideways drag moves the board and holding a card picks it up. */
+    gestures: Boolean = true,
 ) {
+    if (!gestures) {
+        val actions = stringResource(R.string.task_actions)
+        // Holding a card is the board's to notice; TalkBack asks for the actions here.
+        Box(modifier.semantics { onLongClick(actions) { onLongPress(); true } }) {
+            RowContent(task, today, list, showList, showDue, onToggle, onOpen, null, grip)
+        }
+        return
+    }
     // A swipe has to cover 40% of the card, so a sideways nudge while scrolling doesn't complete or move a task.
     // Kept only while the row is on screen: rememberSwipeToDismissBoxState also saves the swipe, so a task that was
     // swiped done and brought back with Undo came back already swiped, and was completed again at once.
@@ -116,7 +128,7 @@ private fun RowContent(
     showDue: Boolean,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
-    onLongPress: () -> Unit,
+    onLongPress: (() -> Unit)?,
     grip: (@Composable () -> Unit)?,
 ) {
     val done = task.isCompleted
@@ -126,7 +138,7 @@ private fun RowContent(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .combinedClickable(onClick = onOpen, onLongClick = onLongPress, onLongClickLabel = stringResource(R.string.task_actions))
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress, onLongClickLabel = onLongPress?.let { stringResource(R.string.task_actions) })
             .padding(end = if (grip == null) 14.dp else 0.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Top,
     ) {
